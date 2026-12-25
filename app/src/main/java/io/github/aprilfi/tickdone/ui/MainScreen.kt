@@ -5,8 +5,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +43,8 @@ import io.github.aprilfi.tickdone.ui.screens.SearchScreen
 import io.github.aprilfi.tickdone.ui.screens.SettingsScreen
 import io.github.aprilfi.tickdone.ui.screens.SmartListScreen
 import io.github.aprilfi.tickdone.ui.screens.AchievementsScreen
+import io.github.aprilfi.tickdone.ui.screens.CountdownScreen
+import io.github.aprilfi.tickdone.ui.screens.QuadrantScreen
 import kotlinx.coroutines.launch
 
 private data class TabSpec(val label: String, val icon: ImageVector)
@@ -50,7 +53,8 @@ private val tabs = listOf(
     TabSpec("今天", Icons.Rounded.WbSunny),
     TabSpec("清单", Icons.Rounded.Checklist),
     TabSpec("日历", Icons.Rounded.CalendarMonth),
-    TabSpec("设置", Icons.Rounded.Settings)
+    TabSpec("四象限", Icons.Rounded.GridView),
+    TabSpec("纪念日", Icons.Rounded.Cake)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,6 +72,7 @@ fun MainScreen(
     var addTargetListId by remember { mutableStateOf(-1L) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var achievementsOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
 
     val lists by vm.lists.collectAsStateWithLifecycle()
     val tags by vm.tags.collectAsStateWithLifecycle()
@@ -128,7 +133,13 @@ fun MainScreen(
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (achievementsOpen) {
+            if (settingsOpen) {
+                SettingsScreen(
+                    vm = vm,
+                    onBack = { settingsOpen = false },
+                    onOpenAchievements = { achievementsOpen = true }
+                )
+            } else if (achievementsOpen) {
                 AchievementsScreen(vm = vm, onBack = { achievementsOpen = false })
             } else if (searchOpen) {
                 SearchScreen(
@@ -151,7 +162,8 @@ fun MainScreen(
                             addTargetListId = inboxId
                             showAdd = true
                         },
-                        onFlameClick = { achievementsOpen = true }
+                        onFlameClick = { achievementsOpen = true },
+                        onSettingsClick = { settingsOpen = true }
                     )
                     1 -> {
                         val current = openListId
@@ -184,10 +196,14 @@ fun MainScreen(
                         onTaskClick = { detailTaskId = it.task.id },
                         onTaskActions = { actionsTaskId = it.task.id }
                     )
-                    3 -> SettingsScreen(
+                    3 -> QuadrantScreen(
                         vm = vm,
-                        onOpenAchievements = { achievementsOpen = true }
+                        onToggle = toggleWithUndo,
+                        onDeleteWithUndo = deleteWithUndo,
+                        onTaskClick = { detailTaskId = it.task.id },
+                        onTaskActions = { actionsTaskId = it.task.id }
                     )
+                    4 -> CountdownScreen(vm = vm)
                 }
             }
         }

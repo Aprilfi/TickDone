@@ -32,8 +32,8 @@ fun streakFrom(events: List<CompletionEvent>, today: LocalDate): StreakInfo {
     return StreakInfo(current, longest)
 }
 
-fun completionDelta(event: CompletionEvent?, priority: Int, dailyGoal: Int): Pair<Int, Int> {
-    val base = if (priority == Task.PRIORITY_HIGH) 2 else 1
+fun completionDelta(event: CompletionEvent?, quadrant: Int, dailyGoal: Int): Pair<Int, Int> {
+    val base = if (quadrant == Task.QUADRANT_IMPORTANT_URGENT) 2 else 1
     val oldCount = event?.count ?: 0
     val newCount = oldCount + 1
     val bonus = if (dailyGoal > 0 && oldCount < dailyGoal && newCount >= dailyGoal) 3 else 0

@@ -34,6 +34,7 @@ import io.github.aprilfi.tickdone.data.model.TaskWithDetails
 import io.github.aprilfi.tickdone.ui.theme.PriorityColor
 import io.github.aprilfi.tickdone.util.formatDue
 import io.github.aprilfi.tickdone.util.isOverdue
+import io.github.aprilfi.tickdone.util.Quadrants
 
 @Composable
 fun TaskCard(
@@ -158,12 +159,11 @@ fun TaskCard(
                     )
                 }
             }
-            if (task.priority > 0) {
-                Icon(
-                    Icons.Rounded.Flag,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = PriorityColor.of(task.priority)
+            if (task.quadrant >= 0) {
+                Box(
+                    Modifier
+                        .size(9.dp)
+                        .background(Quadrants.color(task.quadrant), CircleShape)
                 )
             }
         }

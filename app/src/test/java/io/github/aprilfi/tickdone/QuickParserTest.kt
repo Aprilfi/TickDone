@@ -18,12 +18,11 @@ class QuickParserTest {
         LocalDateTime.of(2026, 12, day, hour, minute).atZone(zone).toInstant().toEpochMilli()
 
     @Test
-    fun parsesDateAndTimeAndTagsAndPriority() {
-        val parsed = QuickParser.parse("明天下午3点 开会 #工作 高优先级", now, zone)
+    fun parsesDateAndTimeAndTags() {
+        val parsed = QuickParser.parse("明天下午3点 开会 #工作", now, zone)
         assertEquals("开会", parsed.title)
         assertEquals(at(26, 15, 0), parsed.dueAt)
         assertEquals(true, parsed.hasTime)
-        assertEquals(Task.PRIORITY_HIGH, parsed.priority)
         assertEquals(listOf("工作"), parsed.tags)
     }
 
@@ -70,6 +69,5 @@ class QuickParserTest {
         val parsed = QuickParser.parse("买牛奶", now, zone)
         assertEquals("买牛奶", parsed.title)
         assertNull(parsed.dueAt)
-        assertEquals(Task.PRIORITY_NONE, parsed.priority)
     }
 }

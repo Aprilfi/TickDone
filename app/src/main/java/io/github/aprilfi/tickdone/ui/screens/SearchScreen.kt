@@ -38,7 +38,9 @@ import io.github.aprilfi.tickdone.data.model.TaskList
 import io.github.aprilfi.tickdone.data.model.TaskWithDetails
 import io.github.aprilfi.tickdone.ui.components.EmptyState
 import io.github.aprilfi.tickdone.ui.components.SwipeableTaskCard
+import io.github.aprilfi.tickdone.ui.components.EdgeSwipeBack
 import io.github.aprilfi.tickdone.util.isOverdue
+import io.github.aprilfi.tickdone.util.Quadrants
 import java.time.Instant
 import java.time.ZoneId
 
@@ -56,11 +58,11 @@ fun SearchScreen(
     var query by remember { mutableStateOf("") }
     var listFilter by remember { mutableStateOf<Long?>(null) }
     var tagFilter by remember { mutableStateOf<Long?>(null) }
-    var priorityFilter by remember { mutableStateOf<Int?>(null) }
+    var quadrantFilter by remember { mutableStateOf<Int?>(null) }
     var dateFilter by remember { mutableStateOf(0) }
     val now = remember { System.currentTimeMillis() }
 
-    val results = remember(all, query, listFilter, tagFilter, priorityFilter, dateFilter) {
+    val results = remember(all, query, listFilter, tagFilter, quadrantFilter, dateFilter) {
         val q = query.trim()
         val zone = ZoneId.systemDefault()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -72,7 +74,7 @@ fun SearchScreen(
                 d.subtasks.any { it.title.contains(q, ignoreCase = true) }
             val listMatch = listFilter == null || d.task.listId == listFilter
             val tagMatch = tagFilter == null || d.tags.any { it.id == tagFilter }
-            val priorityMatch = priorityFilter == null || d.task.priority == priorityFilter
+            val quadrantMatch = quadrantFilter == null || d.task.quadrant == quadrantFilter
             val dateMatch = when (dateFilter) {
                 0 -> true
                 1 -> isOverdue(d.task, now)
@@ -83,11 +85,12 @@ fun SearchScreen(
                         .isBefore(today.plusDays(7)) &&
                     Instant.ofEpochMilli(d.task.dueAt!!).atZone(zone).toLocalDate() >= today
             }
-            textMatch && listMatch && tagMatch && priorityMatch && dateMatch
+            textMatch && listMatch && tagMatch && quadrantMatch && dateMatch
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    EdgeSwipeBack(onBack = onBack) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -133,9 +136,19 @@ fun SearchScreen(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(selected = priorityFilter == null, onClick = { priorityFilter = null }, label = { Text("全部优先级") })
-            listOf(1 to "低", 2 to "中", 3 to "高").forEach { (value, label) ->
-                FilterChip(selected = priorityFilter == value, onClick = { priorityFilter = value }, label = { Text(label) })
+            FilterChip(selected = quadrantFilter == null, onClick = { quadrantFilter = null }, label = { Text("全部象限") })
+            listOf(
+                Quadrants.IMPORTANT_URGENT,
+                Quadrants.IMPORTANT_NOT_URGENT,
+                Quadrants.NOT_IMPORTANT_URGENT,
+                Quadrants.NOT_IMPORTANT_NOT_URGENT,
+                Quadrants.UNCLASSIFIED
+            ).forEach { value ->
+                FilterChip(
+                    selected = quadrantFilter == value,
+                    onClick = { quadrantFilter = value },
+                    label = { Text(Quadrants.label(value)) }
+                )
             }
         }
         Row(
@@ -169,6 +182,7 @@ fun SearchScreen(
                     )
                 }
             }
+        }
         }
     }
 }

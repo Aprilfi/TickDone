@@ -212,8 +212,17 @@ fun TaskDetailSheet(
                 }
             }
 
-            SectionTitle("优先级")
-            PrioritySelector(task.priority) { vm.setPriority(task, it) }
+            SectionTitle("重复")
+            RepeatSelector(task.repeatRule) { vm.setRepeat(task, it) }
+            if (task.dueAt != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("持续提醒", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = task.continuousReminder, onCheckedChange = { vm.setContinuous(task, it) })
+                }
+            }
+
+            SectionTitle("四象限")
+            QuadrantSelector(task.quadrant) { vm.setQuadrant(task, it) }
 
             SectionTitle("标签")
             Row(

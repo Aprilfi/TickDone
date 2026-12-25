@@ -11,19 +11,12 @@ data class ParsedInput(
     val title: String,
     val dueAt: Long? = null,
     val hasTime: Boolean = false,
-    val priority: Int = Task.PRIORITY_NONE,
     val tags: List<String> = emptyList()
 )
 
 object QuickParser {
 
     private val tagRegex = Regex("#([\\p{L}\\p{N}_]+)")
-    private val priorityRules = listOf(
-        Regex("!!|！！") to Task.PRIORITY_HIGH,
-        Regex("高优先级|高优先|高优") to Task.PRIORITY_HIGH,
-        Regex("中优先级|中优先|中优") to Task.PRIORITY_MEDIUM,
-        Regex("低优先级|低优先|低优") to Task.PRIORITY_LOW
-    )
     private val timePatterns = listOf(
         Regex("(凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里)?(\\d{1,2})[:：](\\d{2})"),
         Regex("(凌晨|清晨|早上|早晨|上午|中午|下午|傍晚|晚上|夜里)?(\\d{1,2})点(半|(\\d{1,2})分)?"),
@@ -48,15 +41,6 @@ object QuickParser {
 
         val tags = tagRegex.findAll(text).map { it.groupValues[1] }.toList()
         text = tagRegex.replace(text, "")
-
-        var priority = Task.PRIORITY_NONE
-        for ((rule, value) in priorityRules) {
-            if (rule.containsMatchIn(text)) {
-                priority = value
-                text = rule.replace(text, "")
-                break
-            }
-        }
 
         var hour: Int? = null
         var minute = 0
@@ -171,7 +155,6 @@ object QuickParser {
             title = text,
             dueAt = dueAt,
             hasTime = hasTime && dueAt != null,
-            priority = priority,
             tags = tags
         )
     }

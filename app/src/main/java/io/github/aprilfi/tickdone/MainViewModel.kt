@@ -11,6 +11,7 @@ import io.github.aprilfi.tickdone.data.model.TaskList
 import io.github.aprilfi.tickdone.data.model.TaskWithDetails
 import io.github.aprilfi.tickdone.data.model.CompletionEvent
 import io.github.aprilfi.tickdone.data.model.RewardState
+import io.github.aprilfi.tickdone.data.model.Countdown
 import io.github.aprilfi.tickdone.data.sync.AppSettings
 import io.github.aprilfi.tickdone.data.sync.SyncManager
 import io.github.aprilfi.tickdone.data.sync.SyncStatus
@@ -41,6 +42,8 @@ class MainViewModel(
         repo.completionEvents.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val theme: StateFlow<ThemePrefs> = settings.theme
     val syncStatus: StateFlow<SyncStatus> = syncManager.status
+    val countdowns: StateFlow<List<Countdown>> =
+        repo.countdowns.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val listFlows = mutableMapOf<Long, StateFlow<List<TaskWithDetails>>>()
     private val taskFlows = mutableMapOf<Long, StateFlow<TaskWithDetails?>>()
@@ -62,11 +65,14 @@ class MainViewModel(
         title: String,
         dueAt: Long?,
         hasTime: Boolean,
-        priority: Int,
+        quadrant: Int,
         reminderOffset: Int?,
-        tagIds: List<Long>
+        tagIds: List<Long>,
+        notes: String = "",
+        repeatRule: String? = null,
+        continuousReminder: Boolean = false
     ) = viewModelScope.launch {
-        repo.addTask(listId, title, dueAt, hasTime, priority, reminderOffset, tagIds)
+        repo.addTask(listId, title, dueAt, hasTime, quadrant, reminderOffset, tagIds, notes, repeatRule, continuousReminder)
     }
 
     fun addTaskWithTagNames(
@@ -74,11 +80,14 @@ class MainViewModel(
         title: String,
         dueAt: Long?,
         hasTime: Boolean,
-        priority: Int,
+        quadrant: Int,
         reminderOffset: Int?,
-        tagNames: List<String>
+        tagNames: List<String>,
+        notes: String = "",
+        repeatRule: String? = null,
+        continuousReminder: Boolean = false
     ) = viewModelScope.launch {
-        repo.addTaskWithTagNames(listId, title, dueAt, hasTime, priority, reminderOffset, tagNames)
+        repo.addTaskWithTagNames(listId, title, dueAt, hasTime, quadrant, reminderOffset, tagNames, notes, repeatRule, continuousReminder)
     }
 
     fun toggleCompleted(task: Task) = viewModelScope.launch { repo.setCompleted(task.id, !task.completed) }
@@ -92,8 +101,17 @@ class MainViewModel(
     fun setTime(task: Task, hour: Int, minute: Int) =
         viewModelScope.launch { repo.setTime(task.id, hour, minute) }
 
-    fun setPriority(task: Task, priority: Int) =
-        viewModelScope.launch { repo.setPriority(task.id, priority) }
+    fun setQuadrant(task: Task, quadrant: Int) =
+        viewModelScope.launch { repo.setQuadrant(task.id, quadrant) }
+
+    fun setDueWithScope(task: Task, dueAt: Long?, hasTime: Boolean, onlyThis: Boolean) =
+        viewModelScope.launch { repo.setDueWithScope(task.id, dueAt, hasTime, onlyThis) }
+
+    fun setRepeat(task: Task, repeatRule: String?) =
+        viewModelScope.launch { repo.setRepeat(task.id, repeatRule) }
+
+    fun setContinuous(task: Task, continuous: Boolean) =
+        viewModelScope.launch { repo.setContinuous(task.id, continuous) }
 
     fun setReminder(task: Task, offsetMinutes: Int?) =
         viewModelScope.launch { repo.setReminder(task.id, offsetMinutes) }
@@ -184,6 +202,12 @@ class MainViewModel(
     suspend fun exportJson(): String? = runCatching { syncManager.exportJson() }.getOrNull()
 
     fun importBackup(text: String) = viewModelScope.launch { syncManager.importBackup(text) }
+
+    fun addCountdown(c: Countdown) = viewModelScope.launch { repo.addCountdown(c) }
+
+    fun updateCountdown(c: Countdown) = viewModelScope.launch { repo.updateCountdown(c) }
+
+    fun deleteCountdown(id: Long) = viewModelScope.launch { repo.deleteCountdown(id) }
 
     fun addList(name: String) = viewModelScope.launch { repo.addList(name) }
 

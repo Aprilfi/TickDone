@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.data.model.TaskList
+import io.github.aprilfi.tickdone.util.Quadrants
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,7 +52,10 @@ fun TaskActionsSheet(
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showMoveDialog by remember { mutableStateOf(false) }
+    var showQuadrantDialog by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var pendingDate by remember { mutableStateOf<Long?>(null) }
+    var showScopeDialog by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -73,6 +78,9 @@ fun TaskActionsSheet(
                 vm.togglePinned(task)
                 onDismiss()
             }
+            ActionRow(Icons.Rounded.GridView, "设置象限") {
+                showQuadrantDialog = true
+            }
             ActionRow(Icons.Rounded.Delete, "删除任务", tint = MaterialTheme.colorScheme.error) {
                 confirmDelete = true
             }
@@ -87,9 +95,16 @@ fun TaskActionsSheet(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    state.selectedDateMillis?.let { vm.setDue(task, it, task.hasTime) }
+                    state.selectedDateMillis?.let {
+                        if (task.repeatRule != null) {
+                            pendingDate = it
+                            showScopeDialog = true
+                        } else {
+                            vm.setDue(task, it, task.hasTime)
+                        }
+                    }
                     showDatePicker = false
-                    onDismiss()
+                    if (task.repeatRule == null) onDismiss()
                 }) { Text("确定") }
             },
             dismissButton = {
@@ -98,6 +113,30 @@ fun TaskActionsSheet(
         ) {
             DatePicker(state = state, showModeToggle = false)
         }
+    }
+
+    if (showScopeDialog) {
+        AlertDialog(
+            onDismissRequest = { showScopeDialog = false },
+            title = { Text("修改重复任务") },
+            text = { Text("这个日期改动要应用到哪些任务？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDate?.let { vm.setDueWithScope(task, it, task.hasTime, onlyThis = false) }
+                    showScopeDialog = false
+                    pendingDate = null
+                    onDismiss()
+                }) { Text("本次及以后") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingDate?.let { vm.setDueWithScope(task, it, task.hasTime, onlyThis = true) }
+                    showScopeDialog = false
+                    pendingDate = null
+                    onDismiss()
+                }) { Text("仅本次") }
+            }
+        )
     }
 
     if (showMoveDialog) {
@@ -135,6 +174,41 @@ fun TaskActionsSheet(
             },
             dismissButton = {
                 TextButton(onClick = { showMoveDialog = false }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showQuadrantDialog) {
+        var selected by remember { mutableStateOf(task.quadrant) }
+        AlertDialog(
+            onDismissRequest = { showQuadrantDialog = false },
+            title = { Text("设置象限") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    (listOf(Quadrants.IMPORTANT_URGENT, Quadrants.IMPORTANT_NOT_URGENT, Quadrants.NOT_IMPORTANT_URGENT, Quadrants.NOT_IMPORTANT_NOT_URGENT, Quadrants.UNCLASSIFIED)).forEach { q ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selected = q }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = selected == q, onClick = { selected = q })
+                            Spacer(Modifier.width(8.dp))
+                            Text(Quadrants.label(q))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.setQuadrant(task, selected)
+                    showQuadrantDialog = false
+                    onDismiss()
+                }) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showQuadrantDialog = false }) { Text("取消") }
             }
         )
     }

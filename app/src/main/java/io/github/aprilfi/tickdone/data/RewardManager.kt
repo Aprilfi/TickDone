@@ -28,7 +28,7 @@ class RewardManager(private val db: AppDatabase, private val context: Context) {
         val today = LocalDate.now()
         val state = getOrCreateState()
         val event = dao.getEvent(today.toString())
-        val (newCount, addPoints) = completionDelta(event, task.priority, state.dailyGoal)
+        val (newCount, addPoints) = completionDelta(event, task.quadrant, state.dailyGoal)
         val newEvent = CompletionEvent(
             id = event?.id ?: 0L,
             date = today.toString(),
@@ -64,7 +64,7 @@ class RewardManager(private val db: AppDatabase, private val context: Context) {
         val date = Instant.ofEpochMilli(completedAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()
         val event = dao.getEvent(date) ?: return
         val state = getOrCreateState()
-        val base = if (task.priority == Task.PRIORITY_HIGH) 2 else 1
+        val base = if (task.quadrant == Task.QUADRANT_IMPORTANT_URGENT) 2 else 1
         val newCount = event.count - 1
         val loseGoalBonus = state.dailyGoal > 0 && event.count >= state.dailyGoal && newCount < state.dailyGoal
         val subtract = base + if (loseGoalBonus) 3 else 0

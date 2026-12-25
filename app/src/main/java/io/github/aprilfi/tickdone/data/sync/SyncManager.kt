@@ -10,6 +10,7 @@ import io.github.aprilfi.tickdone.data.model.TaskList
 import io.github.aprilfi.tickdone.data.model.TaskReminder
 import io.github.aprilfi.tickdone.data.model.TaskTagCrossRef
 import io.github.aprilfi.tickdone.reminder.ReminderScheduler
+import io.github.aprilfi.tickdone.util.CountdownUtil
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -134,7 +135,8 @@ class SyncManager(
             subtasks = taskDao.getAllSubtasks(),
             reminders = taskDao.getAllReminders(),
             reward = rewardDao.getState(),
-            events = rewardDao.getAllEvents()
+            events = rewardDao.getAllEvents(),
+            countdowns = db.countdownDao().getAll()
         )
     }
 
@@ -226,6 +228,9 @@ class SyncManager(
             notifyMilestones = local.reward?.notifyMilestones ?: true
         )
 
+        val localCountdownIds = local.countdowns.map { it.id }.toSet()
+        val mergedCountdowns = local.countdowns + remote.countdowns.filter { it.id !in localCountdownIds }
+
         return SyncSnapshot(
             syncedAt = now,
             lists = lists,
@@ -235,7 +240,8 @@ class SyncManager(
             subtasks = subtasks,
             reminders = reminders,
             reward = reward,
-            events = eventByDate.values.sortedBy { it.date }
+            events = eventByDate.values.sortedBy { it.date },
+            countdowns = mergedCountdowns
         )
     }
 
@@ -261,6 +267,8 @@ class SyncManager(
             snapshot.reward?.let { rewardDao.upsertState(it) }
             rewardDao.deleteAllEvents()
             snapshot.events.forEach { rewardDao.upsertEvent(it) }
+            db.countdownDao().deleteAll()
+            snapshot.countdowns.forEach { db.countdownDao().insertReplace(it) }
         }
         val ids = (snapshot.reminders.map { it.taskId } + snapshot.tasks.map { it.id }).distinct()
         ids.forEach { scheduler.cancel(it) }
@@ -275,6 +283,20 @@ class SyncManager(
                 task.hasTime,
                 reminder.offsetMinutes
             )
+        }
+        refreshCountdowns(snapshot)
+    }
+
+    private fun refreshCountdowns(snapshot: SyncSnapshot) {
+        snapshot.countdowns.forEach { c ->
+            scheduler.cancelCountdown(c.id)
+            if (!c.reminderEnabled) return@forEach
+            val next = CountdownUtil.nextOccurrence(c) ?: return@forEach
+            val zone = java.time.ZoneId.systemDefault()
+            val trigger = next.atTime(9, 0).atZone(zone).toInstant().toEpochMilli() - c.advanceMinutes * 60_000L
+            if (trigger > System.currentTimeMillis()) {
+                scheduler.scheduleCountdown(c.id, c.name, trigger)
+            }
         }
     }
 

@@ -58,6 +58,7 @@ import io.github.aprilfi.tickdone.ui.components.AddTaskSheet
 import io.github.aprilfi.tickdone.ui.components.EmptyState
 import io.github.aprilfi.tickdone.ui.components.SwipeableTaskCard
 import io.github.aprilfi.tickdone.ui.components.TaskCard
+import io.github.aprilfi.tickdone.ui.components.EdgeSwipeBack
 import kotlin.math.roundToInt
 
 private enum class ListMode { NORMAL, SELECT, SORT }
@@ -94,7 +95,8 @@ fun ListDetailScreen(
         if (mode == ListMode.SORT) sortItems = visible
     }
 
-    Box(Modifier.fillMaxSize()) {
+    EdgeSwipeBack(onBack = onBack) {
+        Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -315,6 +317,7 @@ fun ListDetailScreen(
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "新建任务")
             }
+        }
         }
     }
 

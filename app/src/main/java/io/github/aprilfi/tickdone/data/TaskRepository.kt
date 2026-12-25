@@ -9,11 +9,14 @@ import io.github.aprilfi.tickdone.data.model.TaskTagCrossRef
 import io.github.aprilfi.tickdone.data.model.TaskWithDetails
 import io.github.aprilfi.tickdone.reminder.ReminderScheduler
 import io.github.aprilfi.tickdone.util.QuickParser
+import io.github.aprilfi.tickdone.util.RecurrenceCodec
+import io.github.aprilfi.tickdone.util.CountdownUtil
+import io.github.aprilfi.tickdone.data.model.Countdown
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Instant
-import java.time.ZoneId
 
 class TaskRepository(
     private val db: AppDatabase,
@@ -33,6 +36,7 @@ class TaskRepository(
         db.rewardDao().observeState()
     val completionEvents: Flow<List<io.github.aprilfi.tickdone.data.model.CompletionEvent>> =
         db.rewardDao().observeAllEvents()
+    val countdowns: Flow<List<Countdown>> = db.countdownDao().observeAll()
 
     fun tasksFor(listId: Long): Flow<List<TaskWithDetails>> = taskDao.observeByList(listId)
 
@@ -50,9 +54,12 @@ class TaskRepository(
         title: String,
         dueAt: Long?,
         hasTime: Boolean,
-        priority: Int,
+        quadrant: Int,
         reminderOffset: Int?,
-        tagIds: List<Long>
+        tagIds: List<Long>,
+        notes: String = "",
+        repeatRule: String? = null,
+        continuousReminder: Boolean = false
     ): Long {
         val actualListId = if (listId <= 0L) ensureInbox().id else listId
         val order = taskDao.nextSortOrder(actualListId)
@@ -60,10 +67,13 @@ class TaskRepository(
             Task(
                 listId = actualListId,
                 title = title.trim(),
-                priority = priority,
+        quadrant = quadrant,
                 dueAt = dueAt,
                 hasTime = hasTime,
-                sortOrder = order
+                sortOrder = order,
+                notes = notes.trim(),
+                repeatRule = repeatRule,
+                continuousReminder = continuousReminder
             )
         )
         tagIds.forEach { tagDao.link(TaskTagCrossRef(taskId = id, tagId = it)) }
@@ -79,12 +89,15 @@ class TaskRepository(
         title: String,
         dueAt: Long?,
         hasTime: Boolean,
-        priority: Int,
+        quadrant: Int,
         reminderOffset: Int?,
-        tagNames: List<String>
+        tagNames: List<String>,
+        notes: String = "",
+        repeatRule: String? = null,
+        continuousReminder: Boolean = false
     ): Long {
         val tagIds = resolveTagIds(tagNames)
-        return addTask(listId, title, dueAt, hasTime, priority, reminderOffset, tagIds)
+        return addTask(listId, title, dueAt, hasTime, quadrant, reminderOffset, tagIds, notes, repeatRule, continuousReminder)
     }
 
     suspend fun setCompleted(taskId: Long, completed: Boolean) {
@@ -96,8 +109,60 @@ class TaskRepository(
         )
         if (completed) scheduler.cancel(taskId) else reschedule(taskId)
         if (details != null) {
-            if (completed) rewards?.onTaskCompleted(details.task)
-            else rewards?.onTaskUncompleted(details.task)
+            if (completed) {
+                rewards?.onTaskCompleted(details.task)
+                generateNextOccurrence(details.task)
+            } else {
+                rewards?.onTaskUncompleted(details.task)
+                if (details.task.repeatParentId != 0L) {
+                    taskDao.delete(details.task.repeatParentId)
+                    scheduler.cancel(details.task.repeatParentId)
+                }
+            }
+        }
+    }
+
+    suspend fun setDueWithScope(taskId: Long, dueAt: Long?, hasTime: Boolean, onlyThis: Boolean) {
+        val details = taskDao.getById(taskId) ?: return
+        val updated = if (onlyThis && details.task.repeatRule != null) {
+            details.task.copy(
+                dueAt = dueAt,
+                hasTime = hasTime,
+                repeatBase = details.task.repeatBase ?: details.task.dueAt,
+                updatedAt = now()
+            )
+        } else {
+            details.task.copy(dueAt = dueAt, hasTime = hasTime, repeatBase = null, updatedAt = now())
+        }
+        taskDao.update(updated)
+        reschedule(taskId)
+    }
+
+    private suspend fun generateNextOccurrence(parent: Task) {
+        val rule = RecurrenceCodec.decode(parent.repeatRule) ?: return
+        val base = parent.repeatBase ?: parent.dueAt ?: return
+        val zone = ZoneId.systemDefault()
+        val baseLdt = Instant.ofEpochMilli(base).atZone(zone).toLocalDateTime()
+        val next = RecurrenceCodec.nextOccurrence(baseLdt, rule) ?: return
+        val nextDue = next.atZone(zone).toInstant().toEpochMilli()
+        val order = taskDao.nextSortOrder(parent.listId)
+        val childId = taskDao.insert(
+            parent.copy(
+                id = 0L,
+                dueAt = nextDue,
+                completed = false,
+                completedAt = null,
+                createdAt = now(),
+                updatedAt = now(),
+                sortOrder = order,
+                repeatParentId = parent.id,
+                repeatBase = base
+            )
+        )
+        val parentDetails = taskDao.getById(parent.id)
+        parentDetails?.reminders?.forEach { reminder ->
+            taskDao.insertReminder(TaskReminder(taskId = childId, offsetMinutes = reminder.offsetMinutes))
+            scheduler.schedule(childId, parent.title, nextDue, parent.hasTime, reminder.offsetMinutes)
         }
     }
 
@@ -120,9 +185,19 @@ class TaskRepository(
         reschedule(taskId)
     }
 
-    suspend fun setPriority(taskId: Long, priority: Int) {
+    suspend fun setQuadrant(taskId: Long, quadrant: Int) {
         val details = taskDao.getById(taskId) ?: return
-        taskDao.update(details.task.copy(priority = priority, updatedAt = now()))
+        taskDao.update(details.task.copy(quadrant = quadrant, updatedAt = now()))
+    }
+
+    suspend fun setRepeat(taskId: Long, repeatRule: String?) {
+        val details = taskDao.getById(taskId) ?: return
+        taskDao.update(details.task.copy(repeatRule = repeatRule, repeatBase = null, updatedAt = now()))
+    }
+
+    suspend fun setContinuous(taskId: Long, continuous: Boolean) {
+        val details = taskDao.getById(taskId) ?: return
+        taskDao.update(details.task.copy(continuousReminder = continuous, updatedAt = now()))
     }
 
     suspend fun setReminder(taskId: Long, offsetMinutes: Int?) {
@@ -159,9 +234,6 @@ class TaskRepository(
         )
         if (parsed.dueAt != null) {
             task = task.copy(dueAt = parsed.dueAt, hasTime = parsed.hasTime)
-        }
-        if (parsed.priority != Task.PRIORITY_NONE) {
-            task = task.copy(priority = parsed.priority)
         }
         taskDao.update(task)
         if (parsed.tags.isNotEmpty()) {
@@ -234,6 +306,36 @@ class TaskRepository(
     suspend fun setNotifyMilestones(enabled: Boolean) = rewards?.setNotifyMilestones(enabled)
 
     suspend fun makeUpYesterday() = rewards?.makeUpYesterday()
+
+    suspend fun addCountdown(c: Countdown): Long {
+        val id = db.countdownDao().insert(c)
+        refreshCountdownReminders()
+        return id
+    }
+
+    suspend fun updateCountdown(c: Countdown) {
+        db.countdownDao().update(c)
+        refreshCountdownReminders()
+    }
+
+    suspend fun deleteCountdown(id: Long) {
+        scheduler.cancelCountdown(id)
+        db.countdownDao().delete(id)
+    }
+
+    suspend fun refreshCountdownReminders() {
+        db.countdownDao().getAll().forEach { c ->
+            scheduler.cancelCountdown(c.id)
+            if (!c.reminderEnabled) return@forEach
+            val next = CountdownUtil.nextOccurrence(c) ?: return@forEach
+            val zone = ZoneId.systemDefault()
+            val trigger = next.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+                - c.advanceMinutes * 60_000L
+            if (trigger > System.currentTimeMillis()) {
+                scheduler.scheduleCountdown(c.id, c.name, trigger)
+            }
+        }
+    }
 
     suspend fun restoreTask(task: Task) {
         taskDao.insertReplace(task)

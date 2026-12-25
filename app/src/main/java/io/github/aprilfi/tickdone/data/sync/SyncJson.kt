@@ -8,6 +8,7 @@ import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.data.model.TaskList
 import io.github.aprilfi.tickdone.data.model.TaskReminder
 import io.github.aprilfi.tickdone.data.model.TaskTagCrossRef
+import io.github.aprilfi.tickdone.data.model.Countdown
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,7 +21,8 @@ data class SyncSnapshot(
     val subtasks: List<SubTask>,
     val reminders: List<TaskReminder>,
     val reward: RewardState?,
-    val events: List<CompletionEvent>
+    val events: List<CompletionEvent>,
+    val countdowns: List<Countdown> = emptyList()
 )
 
 object SyncJson {
@@ -42,12 +44,16 @@ object SyncJson {
                 put(JSONObject()
                     .put("id", it.id).put("listId", it.listId).put("title", it.title)
                     .put("notes", it.notes).put("priority", it.priority)
+                    .put("quadrant", it.quadrant)
                     .put("dueAt", it.dueAt ?: JSONObject.NULL).put("hasTime", it.hasTime)
                     .put("completed", it.completed).put("completedAt", it.completedAt ?: JSONObject.NULL)
                     .put("createdAt", it.createdAt).put("updatedAt", it.updatedAt)
                     .put("sortOrder", it.sortOrder)
                     .put("repeatRule", it.repeatRule ?: JSONObject.NULL)
-                    .put("repeatFromCompletion", it.repeatFromCompletion))
+                    .put("repeatFromCompletion", it.repeatFromCompletion)
+                    .put("repeatParentId", it.repeatParentId)
+                    .put("repeatBase", it.repeatBase ?: JSONObject.NULL)
+                    .put("continuousReminder", it.continuousReminder))
             }
         })
         root.put("tags", JSONArray().apply {
@@ -87,6 +93,17 @@ object SyncJson {
                     .put("points", it.points).put("isMakeup", it.isMakeup))
             }
         })
+        root.put("countdowns", JSONArray().apply {
+            snapshot.countdowns.forEach {
+                put(JSONObject()
+                    .put("id", it.id).put("name", it.name).put("type", it.type)
+                    .put("isLunar", it.isLunar).put("year", it.year ?: JSONObject.NULL)
+                    .put("month", it.month).put("day", it.day).put("isLeapMonth", it.isLeapMonth)
+                    .put("reminderEnabled", it.reminderEnabled)
+                    .put("advanceMinutes", it.advanceMinutes).put("repeatYearly", it.repeatYearly)
+                    .put("createdAt", it.createdAt))
+            }
+        })
         return root.toString(2)
     }
 
@@ -111,12 +128,16 @@ object SyncJson {
             tasks += Task(
                 id = o.optLong("id"), listId = o.optLong("listId"), title = o.optString("title"),
                 notes = o.optString("notes"), priority = o.optInt("priority"),
+                quadrant = o.optInt("quadrant", -1),
                 dueAt = optLong(o, "dueAt"), hasTime = o.optBoolean("hasTime"),
                 completed = o.optBoolean("completed"), completedAt = optLong(o, "completedAt"),
                 createdAt = o.optLong("createdAt"), updatedAt = o.optLong("updatedAt"),
                 sortOrder = o.optInt("sortOrder"),
                 repeatRule = if (o.isNull("repeatRule")) null else o.optString("repeatRule"),
-                repeatFromCompletion = o.optBoolean("repeatFromCompletion")
+                repeatFromCompletion = o.optBoolean("repeatFromCompletion"),
+                repeatParentId = o.optLong("repeatParentId"),
+                repeatBase = optLong(o, "repeatBase"),
+                continuousReminder = o.optBoolean("continuousReminder")
             )
         }
         val tags = mutableListOf<Tag>()
@@ -162,6 +183,24 @@ object SyncJson {
                 points = o.optInt("points"), isMakeup = o.optBoolean("isMakeup")
             )
         }
-        return SyncSnapshot(syncedAt, lists, tasks, tags, links, subtasks, reminders, reward, events)
+        val countdowns = mutableListOf<Countdown>()
+        for (i in 0 until arr("countdowns").length()) {
+            val o = arr("countdowns").getJSONObject(i)
+            countdowns += Countdown(
+                id = o.optLong("id"),
+                name = o.optString("name"),
+                type = o.optInt("type"),
+                isLunar = o.optBoolean("isLunar"),
+                year = optLong(o, "year")?.toInt(),
+                month = o.optInt("month"),
+                day = o.optInt("day"),
+                isLeapMonth = o.optBoolean("isLeapMonth"),
+                reminderEnabled = o.optBoolean("reminderEnabled"),
+                advanceMinutes = o.optInt("advanceMinutes"),
+                repeatYearly = o.optBoolean("repeatYearly"),
+                createdAt = o.optLong("createdAt")
+            )
+        }
+        return SyncSnapshot(syncedAt, lists, tasks, tags, links, subtasks, reminders, reward, events, countdowns)
     }
 }

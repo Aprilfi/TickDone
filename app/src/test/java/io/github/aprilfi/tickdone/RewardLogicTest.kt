@@ -35,19 +35,19 @@ class RewardLogicTest {
     @Test
     fun pointsIncludeGoalBonusOnlyOnce() {
         val before = CompletionEvent(date = "2026-12-25", count = 4, points = 4)
-        val (count, points) = completionDelta(before, Task.PRIORITY_NONE, dailyGoal = 5)
+        val (count, points) = completionDelta(before, Task.QUADRANT_NOT_IMPORTANT_NOT_URGENT, dailyGoal = 5)
         assertEquals(5, count)
         assertEquals(1 + 3, points)
 
         val after = CompletionEvent(date = "2026-12-25", count = 5, points = 11)
-        val (count2, points2) = completionDelta(after, Task.PRIORITY_NONE, dailyGoal = 5)
+        val (count2, points2) = completionDelta(after, Task.QUADRANT_NOT_IMPORTANT_NOT_URGENT, dailyGoal = 5)
         assertEquals(6, count2)
         assertEquals(1, points2)
     }
 
     @Test
     fun highPriorityGivesTwoPoints() {
-        val (_, points) = completionDelta(null, Task.PRIORITY_HIGH, dailyGoal = 5)
+        val (_, points) = completionDelta(null, Task.QUADRANT_IMPORTANT_URGENT, dailyGoal = 5)
         assertEquals(2, points)
     }
 

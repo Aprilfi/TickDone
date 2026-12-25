@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudSync
@@ -28,6 +29,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -48,12 +50,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.ui.theme.Accent
+import io.github.aprilfi.tickdone.ui.components.EdgeSwipeBack
 import io.github.aprilfi.tickdone.util.TimeFormatter
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     vm: MainViewModel,
+    onBack: () -> Unit,
     onOpenAchievements: () -> Unit
 ) {
     val state by vm.rewardState.collectAsStateWithLifecycle()
@@ -94,18 +98,26 @@ fun SettingsScreen(
         }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-    ) {
-        Text(
-            text = "设置",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)
-        )
+    EdgeSwipeBack(onBack = onBack) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                }
+                Text(
+                    text = "设置",
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
         SettingsCard {
             Row(
@@ -291,7 +303,7 @@ fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "TickDone v0.3.0 · GPL-3.0\n本地优先 · 无广告 · 无埋点",
+                    "TickDone v0.4.0 · GPL-3.0\n本地优先 · 无广告 · 无埋点",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
@@ -299,6 +311,7 @@ fun SettingsScreen(
             }
         }
     }
+}
 }
 
 @Composable

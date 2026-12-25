@@ -2,6 +2,7 @@ package io.github.aprilfi.tickdone.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,21 +17,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,8 +46,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-enum class CalendarMode { MONTH, WEEK, AGENDA }
+import kotlin.math.abs
 
 @Composable
 fun CalendarScreen(
@@ -61,7 +56,6 @@ fun CalendarScreen(
     onTaskActions: (TaskWithDetails) -> Unit
 ) {
     val tasks by vm.allTasks.collectAsStateWithLifecycle()
-    var mode by rememberSaveable { mutableStateOf(CalendarMode.MONTH) }
     var displayedMonth by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showAdd by remember { mutableStateOf(false) }
@@ -71,83 +65,74 @@ fun CalendarScreen(
     val monthTitle = displayedMonth.format(DateTimeFormatter.ofPattern("yyyy年M月", Locale.CHINA))
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "日历",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            CalendarMode.entries.forEach { m ->
-                FilterChip(
-                    selected = mode == m,
-                    onClick = { mode = m },
-                    label = {
-                        Text(
-                            when (m) {
-                                CalendarMode.MONTH -> "月"
-                                CalendarMode.WEEK -> "周"
-                                CalendarMode.AGENDA -> "日程"
-                            }
-                        )
-                    }
-                )
-            }
-        }
+        Text(
+            text = "日历",
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 24.dp, bottom = 4.dp)
+        )
 
-        when (mode) {
-            CalendarMode.MONTH -> {
-                MonthHeader(monthTitle, onPrev = { displayedMonth = displayedMonth.minusMonths(1) }, onNext = { displayedMonth = displayedMonth.plusMonths(1) })
-                MonthGrid(
-                    month = displayedMonth,
-                    selected = selectedDate,
-                    tasks = tasks,
-                    now = now,
-                    onSelect = { selectedDate = it },
-                    onLongPress = {
-                        addDate = it
-                        showAdd = true
-                    }
-                )
-                DayAgenda(
-                    date = selectedDate,
-                    tasks = tasks,
-                    now = now,
-                    onToggle = onToggle,
-                    onTaskClick = onTaskClick,
-                    onTaskActions = onTaskActions,
+        var dragAccum by remember { mutableStateOf(0f) }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragAccum = 0f },
+                        onDragEnd = {
+                            if (abs(dragAccum) > 220f) {
+                                displayedMonth = displayedMonth.plusMonths(if (dragAccum > 0) -1 else 1)
+                            }
+                        },
+                        onDragCancel = { dragAccum = 0f },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            dragAccum += amount
+                        }
+                    )
+                }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .combinedClickable(onClick = { displayedMonth = YearMonth.now() }),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = monthTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
-            }
-            CalendarMode.WEEK -> {
-                WeekStrip(
-                    anchor = selectedDate,
-                    selected = selectedDate,
-                    tasks = tasks,
-                    now = now,
-                    onSelect = { selectedDate = it }
-                )
-                DayAgenda(
-                    date = selectedDate,
-                    tasks = tasks,
-                    now = now,
-                    onToggle = onToggle,
-                    onTaskClick = onTaskClick,
-                    onTaskActions = onTaskActions,
-                    modifier = Modifier.weight(1f)
+                Text(
+                    text = "今天",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
-            CalendarMode.AGENDA -> AgendaList(
+            MonthGrid(
+                month = displayedMonth,
+                selected = selectedDate,
                 tasks = tasks,
                 now = now,
-                onToggle = onToggle,
-                onTaskClick = onTaskClick,
-                onTaskActions = onTaskActions
+                onSelect = { selectedDate = it },
+                onLongPress = {
+                    addDate = it
+                    showAdd = true
+                }
             )
         }
+
+        DayAgenda(
+            date = selectedDate,
+            tasks = tasks,
+            now = now,
+            onToggle = onToggle,
+            onTaskClick = onTaskClick,
+            onTaskActions = onTaskActions,
+            modifier = Modifier.weight(1f)
+        )
     }
 
     if (showAdd) {
@@ -157,18 +142,6 @@ fun CalendarScreen(
             initialDueAt = addDate.atStartOfDay(zone).toInstant().toEpochMilli(),
             onDismiss = { showAdd = false }
         )
-    }
-}
-
-@Composable
-private fun MonthHeader(title: String, onPrev: () -> Unit, onNext: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text("‹ 上月", modifier = Modifier.combinedClickable(onClick = onPrev).padding(8.dp), color = MaterialTheme.colorScheme.primary)
-        Text("下月 ›", modifier = Modifier.combinedClickable(onClick = onNext).padding(8.dp), color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -222,42 +195,6 @@ private fun MonthGrid(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeekStrip(
-    anchor: LocalDate,
-    selected: LocalDate,
-    tasks: List<TaskWithDetails>,
-    now: Long,
-    onSelect: (LocalDate) -> Unit
-) {
-    val zone = ZoneId.systemDefault()
-    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val monday = anchor.minusDays((anchor.dayOfWeek.value - 1).toLong())
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        (0..6).forEach { offset ->
-            val date = monday.plusDays(offset.toLong())
-            Box(Modifier.weight(1f).padding(2.dp)) {
-                DayCell(
-                    date = date,
-                    isToday = date == today,
-                    isSelected = date == selected,
-                    overdueCount = tasks.count {
-                        !it.task.completed && it.task.dueAt != null &&
-                            Instant.ofEpochMilli(it.task.dueAt!!).atZone(zone).toLocalDate() == date &&
-                            isOverdue(it.task, now)
-                    },
-                    openCount = tasks.count {
-                        !it.task.completed && it.task.dueAt != null &&
-                            Instant.ofEpochMilli(it.task.dueAt!!).atZone(zone).toLocalDate() == date
-                    },
-                    onClick = { onSelect(date) },
-                    onLongClick = { onSelect(date) }
-                )
             }
         }
     }
@@ -340,7 +277,11 @@ private fun DayAgenda(
     ) {
         item {
             Text(
-                text = if (date == LocalDate.now()) "今天 · ${formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli())}" else formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli()),
+                text = if (date == LocalDate.now()) {
+                    "今天 · ${formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli())}"
+                } else {
+                    formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli())
+                },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -357,57 +298,6 @@ private fun DayAgenda(
                 onClick = { onTaskClick(details) },
                 onLeftActions = { onTaskActions(details) }
             )
-        }
-    }
-}
-
-@Composable
-private fun AgendaList(
-    tasks: List<TaskWithDetails>,
-    now: Long,
-    onToggle: (Task) -> Unit,
-    onTaskClick: (TaskWithDetails) -> Unit,
-    onTaskActions: (TaskWithDetails) -> Unit
-) {
-    val zone = ZoneId.systemDefault()
-    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val open = tasks.filter { !it.task.completed && it.task.dueAt != null }
-        .sortedBy { it.task.dueAt }
-
-    LazyColumn(
-        contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        val overdue = open.filter { (it.task.dueAt ?: 0L) < today.atStartOfDay(zone).toInstant().toEpochMilli() }
-        if (overdue.isNotEmpty()) {
-            item {
-                Text("已逾期", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = PriorityColor.High)
-            }
-            items(overdue, key = { it.task.id }) { details ->
-                SwipeableTaskCard(details, now, { onToggle(details.task) }, { onTaskClick(details) }, { onTaskActions(details) })
-            }
-        }
-        (0..13).forEach { offset ->
-            val date = today.plusDays(offset.toLong())
-            val dayTasks = open.filter {
-                Instant.ofEpochMilli(it.task.dueAt!!).atZone(zone).toLocalDate() == date
-            }
-            if (dayTasks.isNotEmpty()) {
-                item {
-                    val label = when (offset) {
-                        0 -> "今天"
-                        1 -> "明天"
-                        else -> formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli())
-                    }
-                    Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                items(dayTasks, key = { it.task.id }) { details ->
-                    SwipeableTaskCard(details, now, { onToggle(details.task) }, { onTaskClick(details) }, { onTaskActions(details) })
-                }
-            }
-        }
-        if (open.isEmpty()) {
-            item { EmptyState("最近两周没有带日期的任务") }
         }
     }
 }

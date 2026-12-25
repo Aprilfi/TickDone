@@ -14,9 +14,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +57,8 @@ fun SmartListScreen(
     onTaskClick: (TaskWithDetails) -> Unit,
     onTaskActions: (TaskWithDetails) -> Unit,
     onAdd: () -> Unit,
-    onFlameClick: () -> Unit = {}
+    onFlameClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {}
 ) {
     val tasks by vm.allTasks.collectAsStateWithLifecycle()
     val reward by vm.rewardState.collectAsStateWithLifecycle()
@@ -90,6 +93,13 @@ fun SmartListScreen(
                             .clickable(onClick = onFlameClick)
                             .padding(8.dp)
                     )
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            Icons.Rounded.Settings,
+                            contentDescription = "设置",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Column(Modifier.padding(bottom = 4.dp)) {
                     Text(

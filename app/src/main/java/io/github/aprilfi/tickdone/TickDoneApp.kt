@@ -34,6 +34,7 @@ class TickDoneApp : Application() {
         super.onCreate()
         createNotificationChannel()
         appScope.launch { repository.ensureInbox() }
+        appScope.launch { repository.refreshCountdownReminders() }
         schedulePeriodicSync(settings.syncIntervalMinutes)
         if (settings.isWebdavConfigured(this)) {
             appScope.launch { runCatching { syncManager.syncNow() } }

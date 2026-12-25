@@ -18,6 +18,8 @@ import io.github.aprilfi.tickdone.data.model.TaskTagCrossRef
 import io.github.aprilfi.tickdone.data.model.CompletionEvent
 import io.github.aprilfi.tickdone.data.model.RewardState
 import io.github.aprilfi.tickdone.data.dao.RewardDao
+import io.github.aprilfi.tickdone.data.model.Countdown
+import io.github.aprilfi.tickdone.data.dao.CountdownDao
 
 @Database(
     entities = [
@@ -28,9 +30,10 @@ import io.github.aprilfi.tickdone.data.dao.RewardDao
         SubTask::class,
         TaskReminder::class,
         RewardState::class,
-        CompletionEvent::class
+        CompletionEvent::class,
+        Countdown::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -38,6 +41,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun tagDao(): TagDao
     abstract fun rewardDao(): RewardDao
+    abstract fun countdownDao(): CountdownDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -56,11 +60,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN quadrant INTEGER NOT NULL DEFAULT -1")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `countdowns` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `type` INTEGER NOT NULL, " +
+                        "`isLunar` INTEGER NOT NULL, `year` INTEGER, `month` INTEGER NOT NULL, `day` INTEGER NOT NULL, " +
+                        "`isLeapMonth` INTEGER NOT NULL, `reminderEnabled` INTEGER NOT NULL, `advanceMinutes` INTEGER NOT NULL, " +
+                        "`repeatYearly` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)"
+                )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN continuousReminder INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN repeatParentId INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN repeatBase INTEGER")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 "tickdone.db"
-            ).addMigrations(MIGRATION_1_2).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
     }
 }
