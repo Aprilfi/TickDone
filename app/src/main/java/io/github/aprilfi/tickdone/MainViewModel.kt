@@ -11,12 +11,21 @@ import io.github.aprilfi.tickdone.data.model.TaskList
 import io.github.aprilfi.tickdone.data.model.TaskWithDetails
 import io.github.aprilfi.tickdone.data.model.CompletionEvent
 import io.github.aprilfi.tickdone.data.model.RewardState
+import io.github.aprilfi.tickdone.data.sync.AppSettings
+import io.github.aprilfi.tickdone.data.sync.SyncManager
+import io.github.aprilfi.tickdone.data.sync.SyncStatus
+import io.github.aprilfi.tickdone.data.sync.ThemePrefs
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class MainViewModel(private val repo: TaskRepository) : ViewModel() {
+class MainViewModel(
+    private val repo: TaskRepository,
+    val settings: AppSettings,
+    private val syncManager: SyncManager,
+    private val app: TickDoneApp
+) : ViewModel() {
 
     val lists: StateFlow<List<TaskList>> =
         repo.lists.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -30,6 +39,8 @@ class MainViewModel(private val repo: TaskRepository) : ViewModel() {
         repo.rewardState.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val completionEvents: StateFlow<List<CompletionEvent>> =
         repo.completionEvents.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val theme: StateFlow<ThemePrefs> = settings.theme
+    val syncStatus: StateFlow<SyncStatus> = syncManager.status
 
     private val listFlows = mutableMapOf<Long, StateFlow<List<TaskWithDetails>>>()
     private val taskFlows = mutableMapOf<Long, StateFlow<TaskWithDetails?>>()
@@ -144,6 +155,36 @@ class MainViewModel(private val repo: TaskRepository) : ViewModel() {
 
     fun makeUpYesterday() = viewModelScope.launch { repo.makeUpYesterday() }
 
+    fun setAccent(index: Int) = settings.setAccent(index.coerceIn(0, 7))
+
+    fun setDarkMode(mode: Int) = settings.setDarkMode(mode.coerceIn(0, 2))
+
+    fun saveWebdav(url: String, user: String, password: String) {
+        settings.webdavUrl = url
+        settings.webdavUser = user
+        if (password.isNotEmpty()) {
+            settings.saveWebdavPassword(app, password)
+        }
+    }
+
+    fun testWebdav() = viewModelScope.launch {
+        syncManager.testConnection().fold(
+            onSuccess = { syncManager.notifyResult("连接成功") },
+            onFailure = { syncManager.notifyResult("连接失败：${it.message}") }
+        )
+    }
+
+    fun syncNow() = viewModelScope.launch { syncManager.syncNow() }
+
+    fun setSyncInterval(minutes: Int) {
+        settings.syncIntervalMinutes = minutes
+        app.schedulePeriodicSync(minutes)
+    }
+
+    suspend fun exportJson(): String? = runCatching { syncManager.exportJson() }.getOrNull()
+
+    fun importBackup(text: String) = viewModelScope.launch { syncManager.importBackup(text) }
+
     fun addList(name: String) = viewModelScope.launch { repo.addList(name) }
 
     fun renameList(list: TaskList, name: String) = viewModelScope.launch { repo.renameList(list.id, name) }
@@ -153,6 +194,6 @@ class MainViewModel(private val repo: TaskRepository) : ViewModel() {
     class Factory(private val app: TickDoneApp) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            MainViewModel(app.repository) as T
+            MainViewModel(app.repository, app.settings, app.syncManager, app) as T
     }
 }

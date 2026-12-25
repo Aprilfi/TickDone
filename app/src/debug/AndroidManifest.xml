@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 仅调试构建允许明文 HTTP，用于本地 WebDAV 服务器测试；发布版保持 HTTPS-only -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

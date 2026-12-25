@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.OnConflictStrategy
 import io.github.aprilfi.tickdone.data.model.SubTask
 import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.data.model.TaskReminder
@@ -43,6 +44,12 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAll()
+
+    @Query("SELECT * FROM tasks")
+    suspend fun getAll(): List<Task>
+
     @Query("UPDATE tasks SET completed = :completed, completedAt = :completedAt WHERE id = :id")
     suspend fun setCompleted(id: Long, completed: Boolean, completedAt: Long?)
 
@@ -64,17 +71,35 @@ interface TaskDao {
     @Insert
     suspend fun insertSubtask(st: SubTask): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSubtaskReplace(st: SubTask)
+
     @Update
     suspend fun updateSubtask(st: SubTask)
 
     @Query("DELETE FROM subtasks WHERE id = :id")
     suspend fun deleteSubtask(id: Long)
 
+    @Query("SELECT * FROM subtasks")
+    suspend fun getAllSubtasks(): List<SubTask>
+
+    @Query("DELETE FROM subtasks")
+    suspend fun deleteAllSubtasks()
+
     @Insert
     suspend fun insertReminder(r: TaskReminder): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReminderReplace(r: TaskReminder)
+
     @Query("DELETE FROM reminders WHERE taskId = :taskId")
     suspend fun clearReminders(taskId: Long)
+
+    @Query("SELECT * FROM reminders")
+    suspend fun getAllReminders(): List<TaskReminder>
+
+    @Query("DELETE FROM reminders")
+    suspend fun deleteAllReminders()
 
     @Transaction
     @Query("SELECT * FROM tasks WHERE completed = 0 AND dueAt IS NOT NULL")

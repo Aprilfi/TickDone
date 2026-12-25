@@ -2,6 +2,7 @@ package io.github.aprilfi.tickdone.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -20,6 +21,7 @@ object Accent {
     val ZangLan = Color(0xFF1D4ED8)
 
     val all = listOf(QingLan, SongShi, MiQing, XingHuang, TaoYao, MuShanZi, ChenXiang, ZangLan)
+    val names = listOf("晴蓝", "松石", "秘青", "杏黄", "桃夭", "暮山紫", "沉香", "藏蓝")
 }
 
 object PriorityColor {
@@ -36,11 +38,11 @@ object PriorityColor {
     }
 }
 
-private val LightColors = lightColorScheme(
-    primary = Accent.QingLan,
+fun lightScheme(accent: Color): ColorScheme = lightColorScheme(
+    primary = accent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE3E9FF),
-    onPrimaryContainer = Accent.QingLan,
+    primaryContainer = accent.copy(alpha = 0.14f),
+    onPrimaryContainer = accent,
     background = Color(0xFFF5F6F8),
     onBackground = Color(0xFF1A1A1C),
     surface = Color.White,
@@ -53,11 +55,11 @@ private val LightColors = lightColorScheme(
     secondary = Color(0xFF5F6368)
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Accent.QingLan,
+fun darkScheme(accent: Color): ColorScheme = darkColorScheme(
+    primary = accent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF1E2A5A),
-    onPrimaryContainer = Color(0xFFB9C7FF),
+    primaryContainer = accent.copy(alpha = 0.28f),
+    onPrimaryContainer = Color.White,
     background = Color.Black,
     onBackground = Color(0xFFECECEE),
     surface = Color(0xFF0D0D0F),
@@ -72,11 +74,12 @@ private val DarkColors = darkColorScheme(
 
 @Composable
 fun TickDoneTheme(
+    accent: Color = Accent.QingLan,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = if (darkTheme) darkScheme(accent) else lightScheme(accent),
         shapes = MaterialTheme.shapes.copy(
             small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(16.dp),

@@ -32,6 +32,9 @@ interface RewardDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertEvent(event: CompletionEvent)
 
+    @Query("DELETE FROM completion_events")
+    suspend fun deleteAllEvents()
+
     @Query("DELETE FROM completion_events WHERE date = :date")
     suspend fun deleteEvent(date: String)
 }
