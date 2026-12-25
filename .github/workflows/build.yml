@@ -34,10 +34,9 @@ jobs:
       - name: Build and test
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
-          ORG_GRADLE_PROJECT_android.builder.sdkDownload: 'true'
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug testDebugUnitTest
+          ./gradlew --no-daemon -Pandroid.builder.sdkDownload=true assembleDebug testDebugUnitTest
 
       - name: Upload APK to Release
         if: startsWith(github.ref, 'refs/tags/')
