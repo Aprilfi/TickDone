@@ -37,14 +37,14 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew --no-daemon -Pandroid.builder.sdkDownload=true assembleDebug testDebugUnitTest 2>&1 | tee build.log
+          ./gradlew --info --no-daemon -Pandroid.builder.sdkDownload=true assembleDebug testDebugUnitTest 2>&1 | tee build.log
 
       - name: Post build log on failure
         if: failure()
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tail -c 20000 build.log > /tmp/ci_tail.log
+          tail -c 300000 build.log > /tmp/ci_tail.log
           gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -F "body=@/tmp/ci_tail.log" > /dev/null
 
       - name: Upload APK to Release
