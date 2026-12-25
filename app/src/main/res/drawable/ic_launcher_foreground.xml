@@ -1,14 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- 底部阴影（勾的投影，制造悬浮立体感） -->
     <path
-        android:pathData="M32,55 L46,69 L78,39"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="9"
+        android:pathData="M33,57 L48,72 L81,41"
+        android:strokeColor="#3F050E"
+        android:strokeWidth="15"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:strokeAlpha="0.55" />
+
+    <!-- 倒角暗边（右下侧露出，形成厚度） -->
+    <path
+        android:pathData="M34,55 L49,70 L82,39"
+        android:strokeColor="#8A94A8"
+        android:strokeWidth="14"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:fillColor="#00000000" />
+
+    <!-- 顶面（白色主体） -->
+    <path
+        android:pathData="M32,53 L47,68 L80,37"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+
+    <!-- 顶部高光（左上侧细亮线，增强光泽） -->
+    <path
+        android:pathData="M33,50 L44,61"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:strokeAlpha="0.85" />
 </vector>
