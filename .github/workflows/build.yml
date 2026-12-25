@@ -22,24 +22,19 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Install Android SDK
-        run: |
-          set -euxo pipefail
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          mkdir -p "$ANDROID_HOME"
-          curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
-          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
-          cp -r /tmp/cmdtools/cmdline-tools/. "$ANDROID_HOME/cmdline-tools/latest/"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0" "platform-tools" > /dev/null
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: |
+          mkdir -p /usr/local/lib/android/sdk/licenses
+          printf '8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n' \
+            > /usr/local/lib/android/sdk/licenses/android-sdk-license
 
       - name: Build and test
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
+          ORG_GRADLE_PROJECT_android.builder.sdkDownload: 'true'
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug testDebugUnitTest
