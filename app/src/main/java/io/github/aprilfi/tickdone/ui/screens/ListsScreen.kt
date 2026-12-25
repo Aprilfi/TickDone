@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,7 +49,8 @@ fun ListsScreen(
     onOpen: (Long) -> Unit,
     onAddList: (String) -> Unit,
     onRenameList: (TaskList, String) -> Unit,
-    onDeleteList: (TaskList) -> Unit
+    onDeleteList: (TaskList) -> Unit,
+    onSearch: () -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     val openCounts = tasks.filter { !it.task.completed }
@@ -67,6 +69,9 @@ fun ListsScreen(
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = { showAddDialog = true }) { Text("新建清单") }
+            IconButton(onClick = onSearch) {
+                Icon(Icons.Rounded.Search, contentDescription = "搜索")
+            }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(lists, key = { it.id }) { list ->

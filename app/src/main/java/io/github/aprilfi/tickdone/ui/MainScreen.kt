@@ -14,12 +14,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,13 +31,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
+import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.ui.components.AddTaskSheet
+import io.github.aprilfi.tickdone.ui.components.TaskActionsSheet
 import io.github.aprilfi.tickdone.ui.components.TaskDetailSheet
-import io.github.aprilfi.tickdone.ui.screens.CalendarPlaceholder
+import io.github.aprilfi.tickdone.ui.screens.CalendarScreen
 import io.github.aprilfi.tickdone.ui.screens.ListDetailScreen
 import io.github.aprilfi.tickdone.ui.screens.ListsScreen
+import io.github.aprilfi.tickdone.ui.screens.SearchScreen
 import io.github.aprilfi.tickdone.ui.screens.SettingsPlaceholder
-import io.github.aprilfi.tickdone.ui.screens.TodayScreen
+import io.github.aprilfi.tickdone.ui.screens.SmartListScreen
+import kotlinx.coroutines.launch
 
 private data class TabSpec(val label: String, val icon: ImageVector)
 
@@ -46,72 +54,133 @@ private val tabs = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(vm: MainViewModel) {
+fun MainScreen(
+    vm: MainViewModel,
+    quickAddRequested: Boolean,
+    onQuickAddConsumed: () -> Unit
+) {
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     var openListId by rememberSaveable { mutableStateOf<Long?>(null) }
     var detailTaskId by remember { mutableStateOf<Long?>(null) }
+    var actionsTaskId by remember { mutableStateOf<Long?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var addTargetListId by remember { mutableStateOf(-1L) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
 
     val lists by vm.lists.collectAsStateWithLifecycle()
-    val openTasks by vm.openTasks.collectAsStateWithLifecycle()
+    val tags by vm.tags.collectAsStateWithLifecycle()
+    val allTasks by vm.allTasks.collectAsStateWithLifecycle()
     val inboxId = lists.firstOrNull { it.isInbox }?.id ?: -1L
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val toggleWithUndo: (Task) -> Unit = { task ->
+        vm.toggleCompleted(task)
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = if (task.completed) "已取消完成" else "已完成",
+                actionLabel = "撤销"
+            )
+            if (result == SnackbarResult.ActionPerformed) vm.setCompleted(task, task.completed)
+        }
+    }
+    val deleteWithUndo: (Task) -> Unit = { task ->
+        vm.deleteTaskWithUndo(task)
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = "已删除「${task.title}」",
+                actionLabel = "撤销"
+            )
+            if (result == SnackbarResult.ActionPerformed) vm.undoDelete()
+        }
+    }
+
+    if (quickAddRequested) {
+        addTargetListId = inboxId
+        showAdd = true
+        onQuickAddConsumed()
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                tonalElevation = 0.dp
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    NavigationBarItem(
-                        selected = tabIndex == index,
-                        onClick = {
-                            tabIndex = index
-                            openListId = null
-                        },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) }
-                    )
+            if (!searchOpen) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    tonalElevation = 0.dp
+                ) {
+                    tabs.forEachIndexed { index, tab ->
+                        NavigationBarItem(
+                            selected = tabIndex == index,
+                            onClick = {
+                                tabIndex = index
+                                openListId = null
+                            },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
+                            label = { Text(tab.label) }
+                        )
+                    }
                 }
             }
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            when (tabIndex) {
-                0 -> TodayScreen(
-                    tasks = openTasks,
-                    onToggle = { vm.toggleCompleted(it) },
+            if (searchOpen) {
+                SearchScreen(
+                    vm = vm,
+                    lists = lists,
+                    tags = tags,
+                    onToggle = toggleWithUndo,
                     onTaskClick = { detailTaskId = it.task.id },
-                    onAdd = {
-                        addTargetListId = inboxId
-                        showAdd = true
-                    }
+                    onTaskActions = { actionsTaskId = it.task.id },
+                    onBack = { searchOpen = false }
                 )
-                1 -> {
-                    val current = openListId
-                    if (current == null) {
-                        ListsScreen(
-                            lists = lists,
-                            tasks = openTasks,
-                            onOpen = { openListId = it },
-                            onAddList = { vm.addList(it) },
-                            onRenameList = { list, name -> vm.renameList(list, name) },
-                            onDeleteList = { vm.deleteList(it) }
-                        )
-                    } else {
-                        ListDetailScreen(
-                            vm = vm,
-                            listId = current,
-                            lists = lists,
-                            onBack = { openListId = null },
-                            onTaskClick = { detailTaskId = it.task.id }
-                        )
+            } else {
+                when (tabIndex) {
+                    0 -> SmartListScreen(
+                        vm = vm,
+                        onToggle = toggleWithUndo,
+                        onTaskClick = { detailTaskId = it.task.id },
+                        onTaskActions = { actionsTaskId = it.task.id },
+                        onAdd = {
+                            addTargetListId = inboxId
+                            showAdd = true
+                        }
+                    )
+                    1 -> {
+                        val current = openListId
+                        if (current == null) {
+                            ListsScreen(
+                                lists = lists,
+                                tasks = allTasks,
+                                onOpen = { openListId = it },
+                                onAddList = { vm.addList(it) },
+                                onRenameList = { list, name -> vm.renameList(list, name) },
+                                onDeleteList = { vm.deleteList(it) },
+                                onSearch = { searchOpen = true }
+                            )
+                        } else {
+                            ListDetailScreen(
+                                vm = vm,
+                                listId = current,
+                                lists = lists,
+                                onBack = { openListId = null },
+                                onToggle = toggleWithUndo,
+                                onDeleteWithUndo = deleteWithUndo,
+                                onTaskClick = { detailTaskId = it.task.id },
+                                onTaskActions = { actionsTaskId = it.task.id }
+                            )
+                        }
                     }
+                    2 -> CalendarScreen(
+                        vm = vm,
+                        onToggle = toggleWithUndo,
+                        onTaskClick = { detailTaskId = it.task.id },
+                        onTaskActions = { actionsTaskId = it.task.id }
+                    )
+                    3 -> SettingsPlaceholder()
                 }
-                2 -> CalendarPlaceholder()
-                3 -> SettingsPlaceholder()
             }
         }
     }
@@ -125,5 +194,16 @@ fun MainScreen(vm: MainViewModel) {
     }
     detailTaskId?.let { id ->
         TaskDetailSheet(vm = vm, taskId = id, onDismiss = { detailTaskId = null })
+    }
+    actionsTaskId?.let { id ->
+        val details = allTasks.firstOrNull { it.task.id == id }
+        if (details != null) {
+            TaskActionsSheet(
+                vm = vm,
+                task = details.task,
+                lists = lists,
+                onDismiss = { actionsTaskId = null }
+            )
+        }
     }
 }

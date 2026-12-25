@@ -15,6 +15,9 @@ interface TagDao {
     @Query("SELECT * FROM tags ORDER BY name")
     fun observeAll(): Flow<List<Tag>>
 
+    @Query("SELECT * FROM tags WHERE name = :name LIMIT 1")
+    suspend fun getByName(name: String): Tag?
+
     @Insert
     suspend fun insert(tag: Tag): Long
 

@@ -8,13 +8,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -35,7 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
+import io.github.aprilfi.tickdone.ui.theme.PriorityColor
+import io.github.aprilfi.tickdone.util.QuickParser
 import io.github.aprilfi.tickdone.util.formatShortDate
+import io.github.aprilfi.tickdone.util.formatTime
 import io.github.aprilfi.tickdone.util.startOfDay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -43,12 +50,14 @@ import io.github.aprilfi.tickdone.util.startOfDay
 fun AddTaskSheet(
     vm: MainViewModel,
     targetListId: Long,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialDueAt: Long? = null
 ) {
     var title by remember { mutableStateOf("") }
-    var dueAt by remember { mutableStateOf<Long?>(null) }
+    var dueAt by remember { mutableStateOf(initialDueAt) }
     var hasTime by remember { mutableStateOf(false) }
     var priority by remember { mutableIntStateOf(Task.PRIORITY_NONE) }
+    var tagNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
@@ -69,10 +78,79 @@ fun AddTaskSheet(
             )
             TextField(
                 value = title,
-                onValueChange = { title = it },
+                onValueChange = { new ->
+                    title = new
+                    val parsed = QuickParser.parse(new)
+                    if (parsed.dueAt != null) {
+                        dueAt = parsed.dueAt
+                        hasTime = parsed.hasTime
+                    }
+                    if (parsed.priority != Task.PRIORITY_NONE) {
+                        priority = parsed.priority
+                    }
+                    tagNames = parsed.tags
+                },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("准备做什么？") }
+                placeholder = { Text("准备做什么？支持：明天下午3点 开会 #工作") }
             )
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                dueAt?.let { due ->
+                    InputChip(
+                        selected = true,
+                        onClick = { dueAt = null; hasTime = false },
+                        label = {
+                            Text(
+                                if (hasTime) {
+                                    "${formatShortDate(due)} ${formatTime(due)}"
+                                } else {
+                                    formatShortDate(due)
+                                }
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(Icons.Rounded.Close, contentDescription = "清除", modifier = Modifier.size(14.dp))
+                        }
+                    )
+                }
+                if (priority != Task.PRIORITY_NONE) {
+                    InputChip(
+                        selected = true,
+                        onClick = { priority = Task.PRIORITY_NONE },
+                        label = {
+                            Text(
+                                when (priority) {
+                                    Task.PRIORITY_LOW -> "低优先级"
+                                    Task.PRIORITY_MEDIUM -> "中优先级"
+                                    else -> "高优先级"
+                                }
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "清除",
+                                modifier = Modifier.size(14.dp),
+                                tint = PriorityColor.of(priority)
+                            )
+                        }
+                    )
+                }
+                tagNames.forEach { name ->
+                    InputChip(
+                        selected = true,
+                        onClick = { tagNames = tagNames - name },
+                        label = { Text("#$name") },
+                        trailingIcon = {
+                            Icon(Icons.Rounded.Close, contentDescription = "清除", modifier = Modifier.size(14.dp))
+                        }
+                    )
+                }
+            }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { showDatePicker = true }) {
                     Icon(Icons.Rounded.Event, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -86,14 +164,15 @@ fun AddTaskSheet(
             PrioritySelector(priority) { priority = it }
             Button(
                 onClick = {
-                    vm.addTask(
+                    val cleanedTitle = QuickParser.parse(title).title
+                    vm.addTaskWithTagNames(
                         targetListId,
-                        title.trim(),
+                        cleanedTitle,
                         dueAt,
                         hasTime,
                         priority,
                         if (dueAt != null) 0 else null,
-                        emptyList()
+                        tagNames
                     )
                     onDismiss()
                 },

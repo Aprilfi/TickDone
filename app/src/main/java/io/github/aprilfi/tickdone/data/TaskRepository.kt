@@ -8,6 +8,7 @@ import io.github.aprilfi.tickdone.data.model.TaskReminder
 import io.github.aprilfi.tickdone.data.model.TaskTagCrossRef
 import io.github.aprilfi.tickdone.data.model.TaskWithDetails
 import io.github.aprilfi.tickdone.reminder.ReminderScheduler
+import io.github.aprilfi.tickdone.util.QuickParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,6 +27,7 @@ class TaskRepository(
     val lists: Flow<List<TaskList>> = listDao.observeAll()
     val tags: Flow<List<Tag>> = tagDao.observeAll()
     val openTasks: Flow<List<TaskWithDetails>> = taskDao.observeOpenTasks()
+    val allTasks: Flow<List<TaskWithDetails>> = taskDao.observeAllTasks()
 
     fun tasksFor(listId: Long): Flow<List<TaskWithDetails>> = taskDao.observeByList(listId)
 
@@ -65,6 +67,19 @@ class TaskRepository(
             scheduler.schedule(id, title.trim(), dueAt, hasTime, reminderOffset)
         }
         return id
+    }
+
+    suspend fun addTaskWithTagNames(
+        listId: Long,
+        title: String,
+        dueAt: Long?,
+        hasTime: Boolean,
+        priority: Int,
+        reminderOffset: Int?,
+        tagNames: List<String>
+    ): Long {
+        val tagIds = resolveTagIds(tagNames)
+        return addTask(listId, title, dueAt, hasTime, priority, reminderOffset, tagIds)
     }
 
     suspend fun setCompleted(taskId: Long, completed: Boolean) {
@@ -124,17 +139,47 @@ class TaskRepository(
         if (trimmed.isNotBlank() && trimmed != details.task.title) reschedule(taskId)
     }
 
+    suspend fun applyQuickSave(taskId: Long, rawTitle: String, notes: String) {
+        val details = taskDao.getById(taskId) ?: return
+        val parsed = QuickParser.parse(rawTitle)
+        var task = details.task.copy(
+            title = parsed.title.ifBlank { details.task.title },
+            notes = notes.trim(),
+            updatedAt = now()
+        )
+        if (parsed.dueAt != null) {
+            task = task.copy(dueAt = parsed.dueAt, hasTime = parsed.hasTime)
+        }
+        if (parsed.priority != Task.PRIORITY_NONE) {
+            task = task.copy(priority = parsed.priority)
+        }
+        taskDao.update(task)
+        if (parsed.tags.isNotEmpty()) {
+            setTaskTags(taskId, resolveTagIds(parsed.tags))
+        }
+        if (parsed.dueAt != null) reschedule(taskId)
+    }
+
     suspend fun setTaskTags(taskId: Long, tagIds: List<Long>) {
         tagDao.unlinkAll(taskId)
         tagIds.forEach { tagDao.link(TaskTagCrossRef(taskId = taskId, tagId = it)) }
     }
 
     suspend fun addTag(name: String): Long {
+        return resolveTagIds(listOf(name)).first()
+    }
+
+    private suspend fun resolveTagIds(names: List<String>): List<Long> {
         val palette = longArrayOf(
             0xFF4772FA, 0xFF14B8A6, 0xFFF59E0B, 0xFFEC4899, 0xFF8B5CF6, 0xFFB45309
         )
-        val color = palette[(tagDao.count() % palette.size).toInt()]
-        return tagDao.insert(Tag(name = name.trim(), colorArgb = color))
+        return names.mapNotNull { name ->
+            val trimmed = name.trim()
+            if (trimmed.isEmpty()) return@mapNotNull null
+            tagDao.getByName(trimmed)?.id ?: tagDao.insert(
+                Tag(name = trimmed, colorArgb = palette[(tagDao.count() % palette.size).toInt()])
+            )
+        }
     }
 
     suspend fun addSubtask(taskId: Long, title: String, sortOrder: Int) {
@@ -152,6 +197,31 @@ class TaskRepository(
     suspend fun deleteTask(taskId: Long) {
         scheduler.cancel(taskId)
         taskDao.delete(taskId)
+    }
+
+    suspend fun moveTask(taskId: Long, targetListId: Long) {
+        val details = taskDao.getById(taskId) ?: return
+        val order = taskDao.nextSortOrder(targetListId)
+        taskDao.moveTask(taskId, targetListId, order)
+    }
+
+    suspend fun togglePinned(taskId: Long) {
+        val details = taskDao.getById(taskId) ?: return
+        val newOrder = if (details.task.sortOrder < 0) {
+            taskDao.nextSortOrder(details.task.listId)
+        } else {
+            taskDao.minSortOrder(details.task.listId)
+        }
+        taskDao.update(details.task.copy(sortOrder = newOrder, updatedAt = now()))
+    }
+
+    suspend fun reorderTasks(orderedIds: List<Long>) {
+        orderedIds.forEachIndexed { index, id -> taskDao.updateSortOrder(id, index) }
+    }
+
+    suspend fun restoreTask(task: Task) {
+        taskDao.insertReplace(task)
+        reschedule(task.id)
     }
 
     suspend fun addList(name: String): Long =

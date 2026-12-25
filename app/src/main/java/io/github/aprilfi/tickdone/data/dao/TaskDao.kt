@@ -23,6 +23,10 @@ interface TaskDao {
     fun observeOpenTasks(): Flow<List<TaskWithDetails>>
 
     @Transaction
+    @Query("SELECT * FROM tasks ORDER BY completed ASC, sortOrder ASC, createdAt DESC")
+    fun observeAllTasks(): Flow<List<TaskWithDetails>>
+
+    @Transaction
     @Query("SELECT * FROM tasks WHERE id = :id")
     fun observeTask(id: Long): Flow<TaskWithDetails?>
 
@@ -42,8 +46,20 @@ interface TaskDao {
     @Query("UPDATE tasks SET completed = :completed, completedAt = :completedAt WHERE id = :id")
     suspend fun setCompleted(id: Long, completed: Boolean, completedAt: Long?)
 
+    @Query("UPDATE tasks SET sortOrder = :sortOrder WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, sortOrder: Int)
+
+    @Query("UPDATE tasks SET listId = :listId, sortOrder = :sortOrder WHERE id = :id")
+    suspend fun moveTask(id: Long, listId: Long, sortOrder: Int)
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertReplace(task: Task)
+
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM tasks WHERE listId = :listId")
     suspend fun nextSortOrder(listId: Long): Int
+
+    @Query("SELECT COALESCE(MIN(sortOrder), 0) - 1 FROM tasks WHERE listId = :listId")
+    suspend fun minSortOrder(listId: Long): Int
 
     @Insert
     suspend fun insertSubtask(st: SubTask): Long

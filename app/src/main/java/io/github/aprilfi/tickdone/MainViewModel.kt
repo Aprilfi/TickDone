@@ -22,6 +22,8 @@ class MainViewModel(private val repo: TaskRepository) : ViewModel() {
         repo.tags.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val openTasks: StateFlow<List<TaskWithDetails>> =
         repo.openTasks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allTasks: StateFlow<List<TaskWithDetails>> =
+        repo.allTasks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val listFlows = mutableMapOf<Long, StateFlow<List<TaskWithDetails>>>()
     private val taskFlows = mutableMapOf<Long, StateFlow<TaskWithDetails?>>()
@@ -50,7 +52,22 @@ class MainViewModel(private val repo: TaskRepository) : ViewModel() {
         repo.addTask(listId, title, dueAt, hasTime, priority, reminderOffset, tagIds)
     }
 
+    fun addTaskWithTagNames(
+        listId: Long,
+        title: String,
+        dueAt: Long?,
+        hasTime: Boolean,
+        priority: Int,
+        reminderOffset: Int?,
+        tagNames: List<String>
+    ) = viewModelScope.launch {
+        repo.addTaskWithTagNames(listId, title, dueAt, hasTime, priority, reminderOffset, tagNames)
+    }
+
     fun toggleCompleted(task: Task) = viewModelScope.launch { repo.setCompleted(task.id, !task.completed) }
+
+    fun setCompleted(task: Task, completed: Boolean) =
+        viewModelScope.launch { repo.setCompleted(task.id, completed) }
 
     fun setDue(task: Task, dueAt: Long?, hasTime: Boolean) =
         viewModelScope.launch { repo.setDue(task.id, dueAt, hasTime) }
@@ -67,6 +84,9 @@ class MainViewModel(private val repo: TaskRepository) : ViewModel() {
     fun updateTexts(task: Task, title: String, notes: String) =
         viewModelScope.launch { repo.updateTexts(task.id, title, notes) }
 
+    fun quickSave(task: Task, rawTitle: String, notes: String) =
+        viewModelScope.launch { repo.applyQuickSave(task.id, rawTitle, notes) }
+
     fun setTaskTags(task: Task, tagIds: List<Long>) =
         viewModelScope.launch { repo.setTaskTags(task.id, tagIds) }
 
@@ -80,6 +100,36 @@ class MainViewModel(private val repo: TaskRepository) : ViewModel() {
     fun deleteSubtask(id: Long) = viewModelScope.launch { repo.deleteSubtask(id) }
 
     fun deleteTask(task: Task) = viewModelScope.launch { repo.deleteTask(task.id) }
+
+    private var lastDeleted: List<Task>? = null
+
+    fun deleteTaskWithUndo(task: Task) {
+        lastDeleted = listOf(task)
+        viewModelScope.launch { repo.deleteTask(task.id) }
+    }
+
+    fun batchDelete(tasks: List<Task>) {
+        lastDeleted = tasks
+        viewModelScope.launch { tasks.forEach { repo.deleteTask(it.id) } }
+    }
+
+    fun batchComplete(tasks: List<Task>) =
+        viewModelScope.launch { tasks.forEach { repo.setCompleted(it.id, true) } }
+
+    fun undoDelete() {
+        val tasks = lastDeleted ?: return
+        lastDeleted = null
+        viewModelScope.launch { tasks.forEach { repo.restoreTask(it) } }
+    }
+
+    fun moveTask(task: Task, targetListId: Long) =
+        viewModelScope.launch { repo.moveTask(task.id, targetListId) }
+
+    fun togglePinned(task: Task) =
+        viewModelScope.launch { repo.togglePinned(task.id) }
+
+    fun reorderTasks(orderedIds: List<Long>) =
+        viewModelScope.launch { repo.reorderTasks(orderedIds) }
 
     fun addList(name: String) = viewModelScope.launch { repo.addList(name) }
 

@@ -1,7 +1,7 @@
 package io.github.aprilfi.tickdone.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +40,12 @@ fun TaskCard(
     details: TaskWithDetails,
     now: Long,
     onToggle: () -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onSelect: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null
 ) {
     val task = details.task
     val accent = MaterialTheme.colorScheme.primary
@@ -51,7 +57,10 @@ fun TaskCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().combinedClickable(
+            onClick = onClick,
+            onLongClick = { onLongPress?.invoke() }
+        ),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -60,12 +69,20 @@ fun TaskCard(
             modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onToggle) {
-                Icon(
-                    imageVector = if (task.completed) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                    contentDescription = "完成",
-                    tint = if (task.completed) accent else MaterialTheme.colorScheme.outline
-                )
+            if (selectionMode) {
+                Checkbox(checked = selected, onCheckedChange = { onSelect?.invoke() })
+            } else {
+                IconButton(onClick = onToggle) {
+                    Icon(
+                        imageVector = if (task.completed) {
+                            Icons.Rounded.CheckCircle
+                        } else {
+                            Icons.Rounded.RadioButtonUnchecked
+                        },
+                        contentDescription = "完成",
+                        tint = if (task.completed) accent else MaterialTheme.colorScheme.outline
+                    )
+                }
             }
             Column(
                 modifier = Modifier.weight(1f),

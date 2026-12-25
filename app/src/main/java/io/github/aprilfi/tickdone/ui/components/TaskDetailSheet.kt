@@ -3,6 +3,7 @@ package io.github.aprilfi.tickdone.ui.components
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -114,7 +115,7 @@ fun TaskDetailSheet(
                     textStyle = MaterialTheme.typography.titleLarge,
                     singleLine = true
                 )
-                IconButton(onClick = { vm.updateTexts(task, title, notes) }) {
+                IconButton(onClick = { vm.quickSave(task, title, notes) }) {
                     Icon(
                         Icons.Rounded.Check,
                         contentDescription = "保存",
@@ -404,4 +405,6 @@ fun TaskDetailSheet(
             }
         )
     }
+
+    BackHandler { onDismiss() }
 }
