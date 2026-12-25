@@ -39,8 +39,9 @@ import io.github.aprilfi.tickdone.ui.screens.CalendarScreen
 import io.github.aprilfi.tickdone.ui.screens.ListDetailScreen
 import io.github.aprilfi.tickdone.ui.screens.ListsScreen
 import io.github.aprilfi.tickdone.ui.screens.SearchScreen
-import io.github.aprilfi.tickdone.ui.screens.SettingsPlaceholder
+import io.github.aprilfi.tickdone.ui.screens.SettingsScreen
 import io.github.aprilfi.tickdone.ui.screens.SmartListScreen
+import io.github.aprilfi.tickdone.ui.screens.AchievementsScreen
 import kotlinx.coroutines.launch
 
 private data class TabSpec(val label: String, val icon: ImageVector)
@@ -66,6 +67,7 @@ fun MainScreen(
     var showAdd by remember { mutableStateOf(false) }
     var addTargetListId by remember { mutableStateOf(-1L) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var achievementsOpen by rememberSaveable { mutableStateOf(false) }
 
     val lists by vm.lists.collectAsStateWithLifecycle()
     val tags by vm.tags.collectAsStateWithLifecycle()
@@ -126,7 +128,9 @@ fun MainScreen(
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (searchOpen) {
+            if (achievementsOpen) {
+                AchievementsScreen(vm = vm, onBack = { achievementsOpen = false })
+            } else if (searchOpen) {
                 SearchScreen(
                     vm = vm,
                     lists = lists,
@@ -146,7 +150,8 @@ fun MainScreen(
                         onAdd = {
                             addTargetListId = inboxId
                             showAdd = true
-                        }
+                        },
+                        onFlameClick = { achievementsOpen = true }
                     )
                     1 -> {
                         val current = openListId
@@ -179,7 +184,10 @@ fun MainScreen(
                         onTaskClick = { detailTaskId = it.task.id },
                         onTaskActions = { actionsTaskId = it.task.id }
                     )
-                    3 -> SettingsPlaceholder()
+                    3 -> SettingsScreen(
+                        vm = vm,
+                        onOpenAchievements = { achievementsOpen = true }
+                    )
                 }
             }
         }

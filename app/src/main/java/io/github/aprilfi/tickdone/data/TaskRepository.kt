@@ -17,7 +17,8 @@ import java.time.ZoneId
 
 class TaskRepository(
     private val db: AppDatabase,
-    private val scheduler: ReminderScheduler
+    private val scheduler: ReminderScheduler,
+    private val rewards: RewardManager? = null
 ) {
     private val listDao = db.listDao()
     private val taskDao = db.taskDao()
@@ -28,6 +29,10 @@ class TaskRepository(
     val tags: Flow<List<Tag>> = tagDao.observeAll()
     val openTasks: Flow<List<TaskWithDetails>> = taskDao.observeOpenTasks()
     val allTasks: Flow<List<TaskWithDetails>> = taskDao.observeAllTasks()
+    val rewardState: Flow<io.github.aprilfi.tickdone.data.model.RewardState?> =
+        db.rewardDao().observeState()
+    val completionEvents: Flow<List<io.github.aprilfi.tickdone.data.model.CompletionEvent>> =
+        db.rewardDao().observeAllEvents()
 
     fun tasksFor(listId: Long): Flow<List<TaskWithDetails>> = taskDao.observeByList(listId)
 
@@ -83,12 +88,17 @@ class TaskRepository(
     }
 
     suspend fun setCompleted(taskId: Long, completed: Boolean) {
+        val details = taskDao.getById(taskId)
         taskDao.setCompleted(
             taskId,
             completed,
             if (completed) System.currentTimeMillis() else null
         )
         if (completed) scheduler.cancel(taskId) else reschedule(taskId)
+        if (details != null) {
+            if (completed) rewards?.onTaskCompleted(details.task)
+            else rewards?.onTaskUncompleted(details.task)
+        }
     }
 
     suspend fun setDue(taskId: Long, dueAt: Long?, hasTime: Boolean) {
@@ -218,6 +228,12 @@ class TaskRepository(
     suspend fun reorderTasks(orderedIds: List<Long>) {
         orderedIds.forEachIndexed { index, id -> taskDao.updateSortOrder(id, index) }
     }
+
+    suspend fun setDailyGoal(goal: Int) = rewards?.setDailyGoal(goal)
+
+    suspend fun setNotifyMilestones(enabled: Boolean) = rewards?.setNotifyMilestones(enabled)
+
+    suspend fun makeUpYesterday() = rewards?.makeUpYesterday()
 
     suspend fun restoreTask(task: Task) {
         taskDao.insertReplace(task)

@@ -9,6 +9,8 @@ import io.github.aprilfi.tickdone.data.model.Tag
 import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.data.model.TaskList
 import io.github.aprilfi.tickdone.data.model.TaskWithDetails
+import io.github.aprilfi.tickdone.data.model.CompletionEvent
+import io.github.aprilfi.tickdone.data.model.RewardState
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -24,6 +26,10 @@ class MainViewModel(private val repo: TaskRepository) : ViewModel() {
         repo.openTasks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val allTasks: StateFlow<List<TaskWithDetails>> =
         repo.allTasks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val rewardState: StateFlow<RewardState?> =
+        repo.rewardState.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val completionEvents: StateFlow<List<CompletionEvent>> =
+        repo.completionEvents.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val listFlows = mutableMapOf<Long, StateFlow<List<TaskWithDetails>>>()
     private val taskFlows = mutableMapOf<Long, StateFlow<TaskWithDetails?>>()
@@ -130,6 +136,13 @@ class MainViewModel(private val repo: TaskRepository) : ViewModel() {
 
     fun reorderTasks(orderedIds: List<Long>) =
         viewModelScope.launch { repo.reorderTasks(orderedIds) }
+
+    fun setDailyGoal(goal: Int) = viewModelScope.launch { repo.setDailyGoal(goal) }
+
+    fun setNotifyMilestones(enabled: Boolean) =
+        viewModelScope.launch { repo.setNotifyMilestones(enabled) }
+
+    fun makeUpYesterday() = viewModelScope.launch { repo.makeUpYesterday() }
 
     fun addList(name: String) = viewModelScope.launch { repo.addList(name) }
 

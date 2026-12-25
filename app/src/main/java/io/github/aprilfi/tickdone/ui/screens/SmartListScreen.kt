@@ -1,10 +1,12 @@
 package io.github.aprilfi.tickdone.ui.screens
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,9 +54,11 @@ fun SmartListScreen(
     onToggle: (Task) -> Unit,
     onTaskClick: (TaskWithDetails) -> Unit,
     onTaskActions: (TaskWithDetails) -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    onFlameClick: () -> Unit = {}
 ) {
     val tasks by vm.allTasks.collectAsStateWithLifecycle()
+    val reward by vm.rewardState.collectAsStateWithLifecycle()
     var typeIndex by rememberSaveable { mutableIntStateOf(0) }
     val type = SmartListType.entries[typeIndex]
     val now = remember { System.currentTimeMillis() }
@@ -67,12 +71,27 @@ fun SmartListScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                Row(
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = typeTitles.getValue(type),
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    val streak = reward?.currentStreak ?: 0
                     Text(
-                        text = typeTitles.getValue(type),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold
+                        text = if (streak > 0) "🔥 $streak" else "🔥",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier
+                            .clickable(onClick = onFlameClick)
+                            .padding(8.dp)
                     )
+                }
+                Column(Modifier.padding(bottom = 4.dp)) {
                     Text(
                         text = if (type == SmartListType.TODAY) {
                             todayTitle(now)

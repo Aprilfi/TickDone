@@ -22,7 +22,7 @@ class WidgetToggleReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val db = AppDatabase.build(context)
-                val repo = TaskRepository(db, ReminderScheduler(context))
+                val repo = TaskRepository(db, ReminderScheduler(context), io.github.aprilfi.tickdone.data.RewardManager(db, context))
                 val details = db.taskDao().getById(taskId)
                 if (details != null) {
                     repo.setCompleted(taskId, !details.task.completed)

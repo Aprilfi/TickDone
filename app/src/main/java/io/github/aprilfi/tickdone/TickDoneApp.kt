@@ -16,7 +16,8 @@ class TickDoneApp : Application() {
 
     val database: AppDatabase by lazy { AppDatabase.build(this) }
     val scheduler: ReminderScheduler by lazy { ReminderScheduler(this) }
-    val repository: TaskRepository by lazy { TaskRepository(database, scheduler) }
+    val rewards: io.github.aprilfi.tickdone.data.RewardManager by lazy { io.github.aprilfi.tickdone.data.RewardManager(database, this) }
+    val repository: TaskRepository by lazy { TaskRepository(database, scheduler, rewards) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
