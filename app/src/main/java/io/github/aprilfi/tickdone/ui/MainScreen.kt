@@ -114,7 +114,7 @@ fun MainScreen(
         bottomBar = {
             if (!searchOpen) {
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp
                 ) {
                     tabs.forEachIndexed { index, tab ->
@@ -201,7 +201,11 @@ fun MainScreen(
                         onToggle = toggleWithUndo,
                         onDeleteWithUndo = deleteWithUndo,
                         onTaskClick = { detailTaskId = it.task.id },
-                        onTaskActions = { actionsTaskId = it.task.id }
+                        onTaskActions = { actionsTaskId = it.task.id },
+                        onAdd = {
+                            addTargetListId = inboxId
+                            showAdd = true
+                        }
                     )
                     4 -> CountdownScreen(vm = vm)
                 }

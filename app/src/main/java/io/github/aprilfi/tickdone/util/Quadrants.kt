@@ -21,7 +21,7 @@ object Quadrants {
         IMPORTANT_URGENT -> Color(0xFFE5484D)
         IMPORTANT_NOT_URGENT -> Color(0xFF4C8DD8)
         NOT_IMPORTANT_URGENT -> Color(0xFFF2A63B)
-        NOT_IMPORTANT_NOT_URGENT -> Color(0xFF9AA0A6)
+        NOT_IMPORTANT_NOT_URGENT -> Color(0xFF3BA55D)
         else -> Color.Transparent
     }
 

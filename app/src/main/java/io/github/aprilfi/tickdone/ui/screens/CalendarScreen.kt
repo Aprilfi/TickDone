@@ -1,6 +1,7 @@
 package io.github.aprilfi.tickdone.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
@@ -38,6 +41,7 @@ import io.github.aprilfi.tickdone.ui.components.AddTaskSheet
 import io.github.aprilfi.tickdone.ui.components.EmptyState
 import io.github.aprilfi.tickdone.ui.components.SwipeableTaskCard
 import io.github.aprilfi.tickdone.ui.theme.PriorityColor
+import io.github.aprilfi.tickdone.util.HolidayData
 import io.github.aprilfi.tickdone.util.formatShortDate
 import io.github.aprilfi.tickdone.util.isOverdue
 import java.time.Instant
@@ -69,7 +73,7 @@ fun CalendarScreen(
             text = "日历",
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 24.dp, bottom = 4.dp)
+            modifier = Modifier.padding(top = 20.dp, bottom = 4.dp)
         )
 
         var dragAccum by remember { mutableStateOf(0f) }
@@ -174,7 +178,7 @@ private fun MonthGrid(
                 for (dow in 0..6) {
                     val idx = week * 7 + dow - offset
                     val date = if (idx in 0 until month.lengthOfMonth()) month.atDay(idx + 1) else null
-                    Box(Modifier.weight(1f).aspectRatio(1.05f).padding(2.dp)) {
+                    Box(Modifier.weight(1f).aspectRatio(1.15f).padding(1.dp)) {
                         if (date != null) {
                             DayCell(
                                 date = date,
@@ -189,6 +193,8 @@ private fun MonthGrid(
                                     !it.task.completed && it.task.dueAt != null &&
                                         Instant.ofEpochMilli(it.task.dueAt!!).atZone(zone).toLocalDate() == date
                                 },
+                                holidayName = HolidayData.primaryName(date),
+                                isLegalDay = HolidayData.isLegalDay(date),
                                 onClick = { onSelect(date) },
                                 onLongClick = { onLongPress(date) }
                             )
@@ -207,38 +213,46 @@ private fun DayCell(
     isSelected: Boolean,
     overdueCount: Int,
     openCount: Int,
+    holidayName: String?,
+    isLegalDay: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val bg = when {
-        isSelected -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surface
-    }
-    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bg, shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .size(if (isToday) 22.dp else 20.dp)
+                    .size(26.dp)
                     .background(
-                        if (isToday) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
-                        CircleShape
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                        shape = CircleShape
+                    )
+                    .border(
+                        width = if (isToday && !isSelected) 1.5.dp else 0.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "${date.dayOfMonth}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    color = when {
+                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                        isToday -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.size(width = 16.dp, height = 4.dp)) {
                 repeat(minOf(openCount, 3)) { i ->
                     Box(
                         Modifier
@@ -249,6 +263,27 @@ private fun DayCell(
                             )
                     )
                 }
+            }
+            Text(
+                text = holidayName ?: "",
+                fontSize = 9.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (isLegalDay) androidx.compose.ui.graphics.Color(0xFF3BA55D)
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (isLegalDay) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .background(
+                        androidx.compose.ui.graphics.Color(0xFF3BA55D),
+                        RoundedCornerShape(bottomStart = 4.dp)
+                    )
+                    .padding(horizontal = 3.dp, vertical = 1.dp)
+            ) {
+                Text("休", fontSize = 8.sp, color = androidx.compose.ui.graphics.Color.White)
             }
         }
     }
@@ -269,23 +304,34 @@ private fun DayAgenda(
         it.task.dueAt != null &&
             Instant.ofEpochMilli(it.task.dueAt!!).atZone(zone).toLocalDate() == date
     }.sortedWith(compareBy({ it.task.completed }, { it.task.dueAt }))
+    val holidayNames = HolidayData.holidaysOfDay(date).map { it.name }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {
-            Text(
-                text = if (date == LocalDate.now()) {
-                    "今天 · ${formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli())}"
-                } else {
-                    formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli())
-                },
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column {
+                Text(
+                    text = if (date == LocalDate.now()) {
+                        "今天 · ${formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli())}"
+                    } else {
+                        formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli())
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (holidayNames.isNotEmpty()) {
+                    Text(
+                        text = "🎉 " + holidayNames.joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
         }
         if (dayTasks.isEmpty()) {
             item { EmptyState("这一天没有任务，长按日期格可快速新建") }

@@ -59,7 +59,7 @@ fun ListsScreen(
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(

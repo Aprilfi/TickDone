@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
                 else -> true
             }
             TickDoneTheme(
-                accent = Accent.all.getOrElse(theme.accentIndex) { Accent.QingLan },
+                accent = Accent.QingLan,
                 darkTheme = dark
             ) {
                 val vm: MainViewModel = viewModel(factory = MainViewModel.Factory(app))

@@ -135,37 +135,7 @@ fun SettingsScreen(
 
         SettingsCard {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("主题色", style = MaterialTheme.typography.titleMedium)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Accent.all.forEachIndexed { index, color ->
-                        val selected = theme.accentIndex == index
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .background(color, CircleShape)
-                                .border(
-                                    width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                    shape = CircleShape
-                                )
-                                .clickable { vm.setAccent(index) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (selected) {
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    contentDescription = Accent.names[index],
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Text("深色模式", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp))
+                Text("深色模式", style = MaterialTheme.typography.titleMedium)
                 Row(
                     modifier = Modifier.padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -302,7 +272,7 @@ fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "TickDone v0.4.0 · GPL-3.0\n本地优先 · 无广告 · 无埋点",
+                    "TickDone v0.4.1 · GPL-3.0\n本地优先 · 无广告 · 无埋点",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)

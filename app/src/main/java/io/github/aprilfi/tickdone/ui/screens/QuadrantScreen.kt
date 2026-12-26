@@ -1,5 +1,6 @@
 package io.github.aprilfi.tickdone.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,9 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,15 +37,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.data.model.TaskWithDetails
-import androidx.activity.compose.BackHandler
 import io.github.aprilfi.tickdone.ui.components.EmptyState
 import io.github.aprilfi.tickdone.ui.components.SwipeableTaskCard
 import io.github.aprilfi.tickdone.ui.components.TaskCard
@@ -54,7 +56,8 @@ fun QuadrantScreen(
     onToggle: (Task) -> Unit,
     onDeleteWithUndo: (Task) -> Unit,
     onTaskClick: (TaskWithDetails) -> Unit,
-    onTaskActions: (TaskWithDetails) -> Unit
+    onTaskActions: (TaskWithDetails) -> Unit,
+    onAdd: () -> Unit
 ) {
     var openQuadrant by rememberSaveable { mutableStateOf<Int?>(null) }
     val current = openQuadrant
@@ -69,119 +72,152 @@ fun QuadrantScreen(
             onBack = { openQuadrant = null }
         )
     } else {
-        QuadrantGrid(vm = vm, onOpen = { openQuadrant = it })
+        QuadrantGrid(vm = vm, onOpen = { openQuadrant = it }, onTaskClick = onTaskClick, onAdd = onAdd)
     }
 }
 
 @Composable
-private fun QuadrantGrid(vm: MainViewModel, onOpen: (Int) -> Unit) {
+private fun QuadrantGrid(
+    vm: MainViewModel,
+    onOpen: (Int) -> Unit,
+    onTaskClick: (TaskWithDetails) -> Unit,
+    onAdd: () -> Unit
+) {
     val tasks by vm.allTasks.collectAsStateWithLifecycle()
-    val openByQuadrant = tasks.filter { !it.task.completed }
-        .groupBy { it.task.quadrant }
+    var showCompleted by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text(
-            text = "四象限",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 24.dp, bottom = 4.dp)
-        )
-        Text(
-            text = "上=紧急 · 下=不紧急 · 左=重要 · 右=不重要",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 12.dp)
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuadrantCellCard(
-                    Quadrants.IMPORTANT_URGENT,
-                    openByQuadrant[Quadrants.IMPORTANT_URGENT].orEmpty(),
-                    Modifier.weight(1f),
-                    onClick = { onOpen(Quadrants.IMPORTANT_URGENT) }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "四象限",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = { showCompleted = !showCompleted }) {
+                Text(if (showCompleted) "隐藏已完成" else "显示已完成")
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuadrantCell(
+                    quadrant = Quadrants.IMPORTANT_URGENT,
+                    tasks = tasks.filter { it.task.quadrant == Quadrants.IMPORTANT_URGENT && (showCompleted || !it.task.completed) },
+                    showCompleted = showCompleted,
+                    modifier = Modifier.weight(1f),
+                    onOpen = { onOpen(Quadrants.IMPORTANT_URGENT) },
+                    onTaskClick = onTaskClick
                 )
-                QuadrantCellCard(
-                    Quadrants.NOT_IMPORTANT_URGENT,
-                    openByQuadrant[Quadrants.NOT_IMPORTANT_URGENT].orEmpty(),
-                    Modifier.weight(1f),
-                    onClick = { onOpen(Quadrants.NOT_IMPORTANT_URGENT) }
+                QuadrantCell(
+                    quadrant = Quadrants.NOT_IMPORTANT_URGENT,
+                    tasks = tasks.filter { it.task.quadrant == Quadrants.NOT_IMPORTANT_URGENT && (showCompleted || !it.task.completed) },
+                    showCompleted = showCompleted,
+                    modifier = Modifier.weight(1f),
+                    onOpen = { onOpen(Quadrants.NOT_IMPORTANT_URGENT) },
+                    onTaskClick = onTaskClick
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuadrantCellCard(
-                    Quadrants.IMPORTANT_NOT_URGENT,
-                    openByQuadrant[Quadrants.IMPORTANT_NOT_URGENT].orEmpty(),
-                    Modifier.weight(1f),
-                    onClick = { onOpen(Quadrants.IMPORTANT_NOT_URGENT) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuadrantCell(
+                    quadrant = Quadrants.IMPORTANT_NOT_URGENT,
+                    tasks = tasks.filter { it.task.quadrant == Quadrants.IMPORTANT_NOT_URGENT && (showCompleted || !it.task.completed) },
+                    showCompleted = showCompleted,
+                    modifier = Modifier.weight(1f),
+                    onOpen = { onOpen(Quadrants.IMPORTANT_NOT_URGENT) },
+                    onTaskClick = onTaskClick
                 )
-                QuadrantCellCard(
-                    Quadrants.NOT_IMPORTANT_NOT_URGENT,
-                    openByQuadrant[Quadrants.NOT_IMPORTANT_NOT_URGENT].orEmpty(),
-                    Modifier.weight(1f),
-                    onClick = { onOpen(Quadrants.NOT_IMPORTANT_NOT_URGENT) }
+                QuadrantCell(
+                    quadrant = Quadrants.NOT_IMPORTANT_NOT_URGENT,
+                    tasks = tasks.filter { it.task.quadrant == Quadrants.NOT_IMPORTANT_NOT_URGENT && (showCompleted || !it.task.completed) },
+                    showCompleted = showCompleted,
+                    modifier = Modifier.weight(1f),
+                    onOpen = { onOpen(Quadrants.NOT_IMPORTANT_NOT_URGENT) },
+                    onTaskClick = onTaskClick
                 )
+            }
+        }
+
+        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            FloatingActionButton(
+                onClick = onAdd,
+                modifier = Modifier.align(Alignment.BottomEnd),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "新建任务")
             }
         }
     }
 }
 
 @Composable
-private fun QuadrantCellCard(
+private fun QuadrantCell(
     quadrant: Int,
     tasks: List<TaskWithDetails>,
+    showCompleted: Boolean,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    onOpen: () -> Unit,
+    onTaskClick: (TaskWithDetails) -> Unit
 ) {
+    val color = Quadrants.color(quadrant)
     Card(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Quadrants.color(quadrant).copy(alpha = 0.10f)
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .background(Quadrants.color(quadrant), CircleShape)
-                )
+        Column(Modifier.fillMaxSize().padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(10.dp).background(color, CircleShape))
                 Text(
                     Quadrants.label(quadrant),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 8.dp)
+                    modifier = Modifier.padding(start = 8.dp).weight(1f)
                 )
                 Text(
                     "${tasks.size}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Quadrants.color(quadrant),
-                    modifier = Modifier.padding(start = 6.dp)
+                    style = MaterialTheme.typography.labelMedium,
+                    color = color
                 )
             }
             if (tasks.isEmpty()) {
-                Text(
-                    "暂无任务",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 10.dp)
-                )
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "暂无任务",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             } else {
-                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    tasks.take(3).forEach { d ->
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(tasks, key = { it.task.id }) { d ->
                         Text(
                             d.task.title,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (tasks.size > 3) {
-                        Text(
-                            "…等 ${tasks.size} 个任务",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            overflow = TextOverflow.Ellipsis,
+                            textDecoration = if (d.task.completed) TextDecoration.LineThrough else null,
+                            color = if (d.task.completed) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onTaskClick(d) }
+                                .padding(vertical = 2.dp)
                         )
                     }
                 }
@@ -207,111 +243,111 @@ private fun QuadrantListScreen(
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
 
     Column(Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
-                }
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .background(Quadrants.color(quadrant), CircleShape)
-                )
-                Text(
-                    Quadrants.label(quadrant),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f).padding(start = 10.dp)
-                )
-                TextButton(onClick = {
-                    selecting = !selecting
-                    selectedIds = emptySet()
-                }) { Text(if (selecting) "完成" else "选择") }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
             }
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (visible.isEmpty()) {
-                    item { EmptyState("这个象限还没有任务") }
-                }
-                items(visible, key = { it.task.id }) { details ->
-                    if (selecting) {
-                        TaskCard(
-                            details = details,
-                            now = now,
-                            onToggle = { onToggle(details.task) },
-                            onClick = {
-                                selectedIds = if (details.task.id in selectedIds) {
-                                    selectedIds - details.task.id
-                                } else {
-                                    selectedIds + details.task.id
-                                }
-                            },
-                            selectionMode = true,
-                            selected = details.task.id in selectedIds,
-                            onSelect = {
-                                selectedIds = if (details.task.id in selectedIds) {
-                                    selectedIds - details.task.id
-                                } else {
-                                    selectedIds + details.task.id
-                                }
-                            }
-                        )
-                    } else {
-                        SwipeableTaskCard(
-                            details = details,
-                            now = now,
-                            onToggle = { onToggle(details.task) },
-                            onClick = { onTaskClick(details) },
-                            onLeftActions = { onTaskActions(details) },
-                            onLongPress = {
-                                selecting = true
-                                selectedIds = setOf(details.task.id)
-                            }
-                        )
-                    }
-                }
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .background(Quadrants.color(quadrant), CircleShape)
+            )
+            Text(
+                Quadrants.label(quadrant),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).padding(start = 10.dp)
+            )
+            TextButton(onClick = {
+                selecting = !selecting
+                selectedIds = emptySet()
+            }) { Text(if (selecting) "完成" else "选择") }
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (visible.isEmpty()) {
+                item { EmptyState("这个象限还没有任务") }
             }
-            if (selecting) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 2.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TextButton(onClick = { selectedIds = visible.map { it.task.id }.toSet() }) { Text("全选") }
-                        TextButton(
-                            enabled = selectedIds.isNotEmpty(),
-                            onClick = {
-                                visible.filter { it.task.id in selectedIds }.forEach { vm.batchComplete(listOf(it.task)) }
-                                selecting = false
+            items(visible, key = { it.task.id }) { details ->
+                if (selecting) {
+                    TaskCard(
+                        details = details,
+                        now = now,
+                        onToggle = { onToggle(details.task) },
+                        onClick = {
+                            selectedIds = if (details.task.id in selectedIds) {
+                                selectedIds - details.task.id
+                            } else {
+                                selectedIds + details.task.id
                             }
-                        ) { Text("完成") }
-                        TextButton(
-                            enabled = selectedIds.isNotEmpty(),
-                            onClick = {
-                                visible.filter { it.task.id in selectedIds }.forEach { onDeleteWithUndo(it.task) }
-                                selecting = false
+                        },
+                        selectionMode = true,
+                        selected = details.task.id in selectedIds,
+                        onSelect = {
+                            selectedIds = if (details.task.id in selectedIds) {
+                                selectedIds - details.task.id
+                            } else {
+                                selectedIds + details.task.id
                             }
-                        ) {
-                            Icon(
-                                Icons.Rounded.Delete,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                            Text("删除", color = MaterialTheme.colorScheme.error)
                         }
+                    )
+                } else {
+                    SwipeableTaskCard(
+                        details = details,
+                        now = now,
+                        onToggle = { onToggle(details.task) },
+                        onClick = { onTaskClick(details) },
+                        onLeftActions = { onTaskActions(details) },
+                        onLongPress = {
+                            selecting = true
+                            selectedIds = setOf(details.task.id)
+                        }
+                    )
+                }
+            }
+        }
+        if (selecting) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(onClick = { selectedIds = visible.map { it.task.id }.toSet() }) { Text("全选") }
+                    TextButton(
+                        enabled = selectedIds.isNotEmpty(),
+                        onClick = {
+                            visible.filter { it.task.id in selectedIds }.forEach { vm.batchComplete(listOf(it.task)) }
+                            selecting = false
+                        }
+                    ) { Text("完成") }
+                    TextButton(
+                        enabled = selectedIds.isNotEmpty(),
+                        onClick = {
+                            visible.filter { it.task.id in selectedIds }.forEach { onDeleteWithUndo(it.task) }
+                            selecting = false
+                        }
+                    ) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Text("删除", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         }
+    }
     BackHandler(onBack = onBack)
 }

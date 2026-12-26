@@ -58,7 +58,7 @@ fun CountdownScreen(vm: MainViewModel) {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
@@ -68,49 +68,6 @@ fun CountdownScreen(vm: MainViewModel) {
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
-            }
-            if (nearest != null && nearest.second != null) {
-                item {
-                    val c = nearest.first
-                    val days = CountdownUtil.daysUntil(c, today) ?: 0L
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable { editTarget = c },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                    ) {
-                        Column(Modifier.padding(18.dp)) {
-                            Text(
-                                CountdownUtil.typeLabel(c.type),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                c.name,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                            Text(
-                                if (days > 0) "还剩 $days 天" else if (days == 0L) "就是今天 🎉" else "已过 ${-days} 天",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
-                            Text(
-                                CountdownUtil.lunarLabel(c),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                    }
-                }
             }
             if (list.isEmpty()) {
                 item { EmptyState("还没有纪念日，点右下角 + 添加") }
