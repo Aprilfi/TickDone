@@ -46,6 +46,7 @@ import io.github.aprilfi.tickdone.ui.components.SwipeableTaskCard
 import io.github.aprilfi.tickdone.util.HolidayData
 import io.github.aprilfi.tickdone.util.formatShortDate
 import io.github.aprilfi.tickdone.util.isOverdue
+import io.github.aprilfi.tickdone.ui.theme.PriorityColor
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -79,6 +80,7 @@ fun CalendarScreen(
     val pagerState = rememberPagerState(initialPage = 12, pageCount = { months.size })
     val displayedMonth = months[pagerState.currentPage]
     val monthTitle = displayedMonth.format(DateTimeFormatter.ofPattern("yyyy年M月", Locale.CHINA))
+    val currentWeeks = weeksOf(displayedMonth)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Text(
@@ -92,7 +94,7 @@ fun CalendarScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(28.dp)
-                .padding(bottom = 4.dp)
+                .padding(bottom = 8.dp)
                 .combinedClickable(onClick = {
                     selectedDate = LocalDate.now()
                     scope.launch { pagerState.animateScrollToPage(12) }
@@ -114,7 +116,7 @@ fun CalendarScreen(
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cellWidth = maxWidth / 7
-            val pagerHeight = 26.dp + cellWidth * 1.15f * 6
+            val pagerHeight = 26.dp + cellWidth * 1.15f * currentWeeks
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxWidth().height(pagerHeight)
@@ -168,6 +170,7 @@ private fun MonthGrid(
     val zone = ZoneId.systemDefault()
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val offset = month.atDay(1).dayOfWeek.value - 1
+    val totalWeeks = weeksOf(month)
     Column {
         Row(
             Modifier.fillMaxWidth().height(22.dp).padding(bottom = 2.dp),
@@ -183,17 +186,26 @@ private fun MonthGrid(
                 )
             }
         }
-        for (week in 0..5) {
+        for (week in 0 until totalWeeks) {
             Row(Modifier.fillMaxWidth()) {
                 for (dow in 0..6) {
                     val idx = week * 7 + dow - offset
                     val date = if (idx in 0 until month.lengthOfMonth()) month.atDay(idx + 1) else null
-                    Box(Modifier.weight(1f).aspectRatio(1.15f).padding(1.dp)) {
+                    Box(Modifier.weight(1f).aspectRatio(0.87f).padding(1.dp)) {
                         if (date != null) {
                             DayCell(
                                 date = date,
                                 isToday = date == today,
                                 isSelected = date == selected,
+                                overdueCount = tasks.count {
+                                    !it.task.completed && it.task.dueAt != null &&
+                                        Instant.ofEpochMilli(it.task.dueAt!!).atZone(zone).toLocalDate() == date &&
+                                        isOverdue(it.task, now)
+                                },
+                                openCount = tasks.count {
+                                    !it.task.completed && it.task.dueAt != null &&
+                                        Instant.ofEpochMilli(it.task.dueAt!!).atZone(zone).toLocalDate() == date
+                                },
                                 holidayName = HolidayData.primaryName(date),
                                 isLegalDay = HolidayData.isLegalDay(date),
                                 onClick = { onSelect(date) },
@@ -207,11 +219,16 @@ private fun MonthGrid(
     }
 }
 
+private fun weeksOf(month: YearMonth): Int =
+    (month.atDay(1).dayOfWeek.value - 1 + month.lengthOfMonth() + 6) / 7
+
 @Composable
 private fun DayCell(
     date: LocalDate,
     isToday: Boolean,
     isSelected: Boolean,
+    overdueCount: Int,
+    openCount: Int,
     holidayName: String?,
     isLegalDay: Boolean,
     onClick: () -> Unit,
@@ -232,7 +249,7 @@ private fun DayCell(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(32.dp)
                     .background(color = circleColor, shape = CircleShape)
                     .then(
                         if (isToday && !isSelected && !isLegalDay) {
@@ -246,7 +263,6 @@ private fun DayCell(
                 Text(
                     text = "${date.dayOfMonth}",
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
                     color = when {
                         circleColor != Color.Transparent -> Color.White
                         isToday -> MaterialTheme.colorScheme.primary
@@ -261,6 +277,23 @@ private fun DayCell(
                 overflow = TextOverflow.Ellipsis,
                 color = if (isLegalDay) LegalGreen else MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (openCount > 0) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(1.dp),
+                    modifier = Modifier.size(width = 10.dp, height = 3.dp)
+                ) {
+                    repeat(minOf(openCount, 3)) { i ->
+                        Box(
+                            Modifier
+                                .size(3.dp)
+                                .background(
+                                    if (i < overdueCount) PriorityColor.High else MaterialTheme.colorScheme.primary,
+                                    CircleShape
+                                )
+                        )
+                    }
+                }
+            }
         }
     }
 }
