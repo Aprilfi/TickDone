@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.ui.theme.Accent
-import io.github.aprilfi.tickdone.ui.components.EdgeSwipeBack
+import androidx.activity.compose.BackHandler
 import io.github.aprilfi.tickdone.util.TimeFormatter
 import kotlinx.coroutines.launch
 
@@ -98,8 +98,7 @@ fun SettingsScreen(
         }
     }
 
-    EdgeSwipeBack(onBack = onBack) {
-        Column(
+    Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -310,8 +309,8 @@ fun SettingsScreen(
                 )
             }
         }
-    }
-}
+        }
+    BackHandler(onBack = onBack)
 }
 
 @Composable

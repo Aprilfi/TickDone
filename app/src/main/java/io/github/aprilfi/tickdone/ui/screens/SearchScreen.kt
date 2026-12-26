@@ -38,7 +38,7 @@ import io.github.aprilfi.tickdone.data.model.TaskList
 import io.github.aprilfi.tickdone.data.model.TaskWithDetails
 import io.github.aprilfi.tickdone.ui.components.EmptyState
 import io.github.aprilfi.tickdone.ui.components.SwipeableTaskCard
-import io.github.aprilfi.tickdone.ui.components.EdgeSwipeBack
+import androidx.activity.compose.BackHandler
 import io.github.aprilfi.tickdone.util.isOverdue
 import io.github.aprilfi.tickdone.util.Quadrants
 import java.time.Instant
@@ -89,8 +89,7 @@ fun SearchScreen(
         }
     }
 
-    EdgeSwipeBack(onBack = onBack) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -184,5 +183,5 @@ fun SearchScreen(
             }
         }
         }
-    }
+    BackHandler(onBack = onBack)
 }

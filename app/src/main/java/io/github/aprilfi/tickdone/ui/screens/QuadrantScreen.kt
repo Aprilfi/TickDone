@@ -42,7 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.data.model.TaskWithDetails
-import io.github.aprilfi.tickdone.ui.components.EdgeSwipeBack
+import androidx.activity.compose.BackHandler
 import io.github.aprilfi.tickdone.ui.components.EmptyState
 import io.github.aprilfi.tickdone.ui.components.SwipeableTaskCard
 import io.github.aprilfi.tickdone.ui.components.TaskCard
@@ -206,8 +206,7 @@ private fun QuadrantListScreen(
     var selecting by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
 
-    EdgeSwipeBack(onBack = onBack) {
-        Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -314,5 +313,5 @@ private fun QuadrantListScreen(
                 }
             }
         }
-    }
+    BackHandler(onBack = onBack)
 }

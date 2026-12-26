@@ -36,7 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.CompletionEvent
 import io.github.aprilfi.tickdone.util.levelOf
-import io.github.aprilfi.tickdone.ui.components.EdgeSwipeBack
+import androidx.activity.compose.BackHandler
 import java.time.LocalDate
 
 @Composable
@@ -52,8 +52,7 @@ fun AchievementsScreen(
     val yesterdayHasEvent = events.any { it.date == today.minusDays(1).toString() }
     val longest = state?.longestStreak ?: 0
 
-    EdgeSwipeBack(onBack = onBack) {
-        Column(
+    Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
@@ -183,7 +182,7 @@ fun AchievementsScreen(
             }
         }
     }
-}
+    BackHandler(onBack = onBack)
 }
 
 @Composable
