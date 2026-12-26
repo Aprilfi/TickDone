@@ -43,7 +43,6 @@ import io.github.aprilfi.tickdone.data.model.TaskWithDetails
 import io.github.aprilfi.tickdone.ui.components.AddTaskSheet
 import io.github.aprilfi.tickdone.ui.components.EmptyState
 import io.github.aprilfi.tickdone.ui.components.SwipeableTaskCard
-import io.github.aprilfi.tickdone.ui.theme.PriorityColor
 import io.github.aprilfi.tickdone.util.HolidayData
 import io.github.aprilfi.tickdone.util.formatShortDate
 import io.github.aprilfi.tickdone.util.isOverdue
@@ -93,7 +92,7 @@ fun CalendarScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(28.dp)
-                .padding(vertical = 0.dp)
+                .padding(bottom = 4.dp)
                 .combinedClickable(onClick = {
                     selectedDate = LocalDate.now()
                     scope.launch { pagerState.animateScrollToPage(12) }
@@ -115,7 +114,7 @@ fun CalendarScreen(
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cellWidth = maxWidth / 7
-            val pagerHeight = 20.dp + cellWidth * 1.15f * 6
+            val pagerHeight = 26.dp + cellWidth * 1.15f * 6
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxWidth().height(pagerHeight)
@@ -170,7 +169,10 @@ private fun MonthGrid(
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val offset = month.atDay(1).dayOfWeek.value - 1
     Column {
-        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().height(22.dp).padding(bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
                 Text(
                     text = label,
@@ -192,15 +194,6 @@ private fun MonthGrid(
                                 date = date,
                                 isToday = date == today,
                                 isSelected = date == selected,
-                                overdueCount = tasks.count {
-                                    !it.task.completed && it.task.dueAt != null &&
-                                        Instant.ofEpochMilli(it.task.dueAt!!).atZone(zone).toLocalDate() == date &&
-                                        isOverdue(it.task, now)
-                                },
-                                openCount = tasks.count {
-                                    !it.task.completed && it.task.dueAt != null &&
-                                        Instant.ofEpochMilli(it.task.dueAt!!).atZone(zone).toLocalDate() == date
-                                },
                                 holidayName = HolidayData.primaryName(date),
                                 isLegalDay = HolidayData.isLegalDay(date),
                                 onClick = { onSelect(date) },
@@ -219,8 +212,6 @@ private fun DayCell(
     date: LocalDate,
     isToday: Boolean,
     isSelected: Boolean,
-    overdueCount: Int,
-    openCount: Int,
     holidayName: String?,
     isLegalDay: Boolean,
     onClick: () -> Unit,
@@ -241,7 +232,7 @@ private fun DayCell(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(28.dp)
                     .background(color = circleColor, shape = CircleShape)
                     .then(
                         if (isToday && !isSelected && !isLegalDay) {
@@ -254,28 +245,14 @@ private fun DayCell(
             ) {
                 Text(
                     text = "${date.dayOfMonth}",
-                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                     color = when {
                         circleColor != Color.Transparent -> Color.White
                         isToday -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
-                modifier = Modifier.size(width = 10.dp, height = 1.dp)
-            ) {
-                repeat(minOf(openCount, 3)) { i ->
-                    Box(
-                        Modifier
-                            .size(2.dp)
-                            .background(
-                                if (i < overdueCount) PriorityColor.High else MaterialTheme.colorScheme.primary,
-                                CircleShape
-                            )
-                    )
-                }
             }
             Text(
                 text = holidayName ?: "",
@@ -318,7 +295,7 @@ private fun DayAgenda(
                     } else {
                         formatShortDate(date.atStartOfDay(zone).toInstant().toEpochMilli())
                     },
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
