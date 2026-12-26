@@ -94,7 +94,7 @@ fun MainScreen(
             val result = snackbarHostState.showSnackbar(
                 message = if (task.completed) "已取消完成" else "已完成",
                 actionLabel = "撤销",
-                duration = SnackbarDuration.Short
+                duration = SnackbarDuration.Long
             )
             if (result == SnackbarResult.ActionPerformed) vm.setCompleted(task, task.completed)
         }
@@ -106,7 +106,7 @@ fun MainScreen(
             val result = snackbarHostState.showSnackbar(
                 message = "已删除「${task.title}」",
                 actionLabel = "撤销",
-                duration = SnackbarDuration.Short
+                duration = SnackbarDuration.Long
             )
             if (result == SnackbarResult.ActionPerformed) vm.undoDelete()
         }
@@ -124,17 +124,17 @@ fun MainScreen(
             SnackbarHost(snackbarHostState) { data ->
                 Surface(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 3.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             data.visuals.message,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
                         )
                         data.visuals.actionLabel?.let { label ->

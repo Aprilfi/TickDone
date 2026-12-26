@@ -86,14 +86,15 @@ fun CalendarScreen(
             text = "日历",
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
         )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp)
+                .padding(vertical = 2.dp)
                 .combinedClickable(onClick = {
+                    selectedDate = LocalDate.now()
                     scope.launch { pagerState.animateScrollToPage(12) }
                 }),
             verticalAlignment = Alignment.CenterVertically
@@ -113,7 +114,7 @@ fun CalendarScreen(
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cellWidth = maxWidth / 7
-            val pagerHeight = 26.dp + cellWidth * 1.15f * 6 + 8.dp
+            val pagerHeight = 22.dp + cellWidth * 1.15f * 6 + 2.dp
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxWidth().height(pagerHeight)
@@ -237,12 +238,14 @@ private fun DayCell(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(20.dp)
                     .background(color = circleColor, shape = CircleShape)
-                    .border(
-                        width = if (isToday && !isSelected && !isLegalDay) 1.5.dp else 0.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = CircleShape
+                    .then(
+                        if (isToday && !isSelected && !isLegalDay) {
+                            Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        } else {
+                            Modifier
+                        }
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -258,12 +261,12 @@ private fun DayCell(
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(1.dp),
-                modifier = Modifier.size(width = 12.dp, height = 3.dp)
+                modifier = Modifier.size(width = 10.dp, height = 2.dp)
             ) {
                 repeat(minOf(openCount, 3)) { i ->
                     Box(
                         Modifier
-                            .size(3.dp)
+                            .size(2.dp)
                             .background(
                                 if (i < overdueCount) PriorityColor.High else MaterialTheme.colorScheme.primary,
                                 CircleShape
@@ -301,7 +304,7 @@ private fun DayAgenda(
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(top = 2.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(top = 0.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {

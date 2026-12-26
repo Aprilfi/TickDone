@@ -103,7 +103,10 @@ private fun QuadrantGrid(
             }
         }
 
-        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 QuadrantCell(
                     quadrant = Quadrants.IMPORTANT_URGENT,
