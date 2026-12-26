@@ -93,7 +93,6 @@ fun CalendarScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(28.dp)
                 .padding(bottom = 12.dp)
                 .combinedClickable(onClick = {
                     selectedDate = LocalDate.now()
@@ -282,19 +281,21 @@ private fun DayCell(
                 color = if (isLegalDay) LegalGreen else MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (openCount > 0) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(1.dp),
-                    modifier = Modifier.size(width = 10.dp, height = 3.dp)
+                Box(
+                    modifier = Modifier.size(width = 11.dp, height = 3.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    repeat(minOf(openCount, 3)) { i ->
-                        Box(
-                            Modifier
-                                .size(3.dp)
-                                .background(
-                                    if (i < overdueCount) PriorityColor.High else MaterialTheme.colorScheme.primary,
-                                    CircleShape
-                                )
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                        repeat(minOf(openCount, 3)) { i ->
+                            Box(
+                                Modifier
+                                    .size(3.dp)
+                                    .background(
+                                        if (i < overdueCount) PriorityColor.High else MaterialTheme.colorScheme.primary,
+                                        CircleShape
+                                    )
+                            )
+                        }
                     }
                 }
             }
