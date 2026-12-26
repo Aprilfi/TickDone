@@ -3,31 +3,34 @@ package io.github.aprilfi.tickdone.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,13 +47,16 @@ import io.github.aprilfi.tickdone.ui.theme.PriorityColor
 import io.github.aprilfi.tickdone.util.HolidayData
 import io.github.aprilfi.tickdone.util.formatShortDate
 import io.github.aprilfi.tickdone.util.isOverdue
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
+
+private val LegalGreen = Color(0xFF3BA55D)
+private val LegalGreenDark = Color(0xFF2E7D46)
 
 @Composable
 fun CalendarScreen(
@@ -60,12 +66,19 @@ fun CalendarScreen(
     onTaskActions: (TaskWithDetails) -> Unit
 ) {
     val tasks by vm.allTasks.collectAsStateWithLifecycle()
-    var displayedMonth by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showAdd by remember { mutableStateOf(false) }
     var addDate by remember { mutableStateOf(LocalDate.now()) }
     val zone = ZoneId.systemDefault()
     val now = System.currentTimeMillis()
+    val scope = rememberCoroutineScope()
+
+    val months = remember {
+        val current = YearMonth.now()
+        (-12..12).map { current.plusMonths(it.toLong()) }
+    }
+    val pagerState = rememberPagerState(initialPage = 12, pageCount = { months.size })
+    val displayedMonth = months[pagerState.currentPage]
     val monthTitle = displayedMonth.format(DateTimeFormatter.ofPattern("yyyy年M月", Locale.CHINA))
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -73,59 +86,50 @@ fun CalendarScreen(
             text = "日历",
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 20.dp, bottom = 4.dp)
+            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
         )
 
-        var dragAccum by remember { mutableStateOf(0f) }
-        Column(
-            Modifier
+        Row(
+            modifier = Modifier
                 .fillMaxWidth()
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragAccum = 0f },
-                        onDragEnd = {
-                            if (abs(dragAccum) > 220f) {
-                                displayedMonth = displayedMonth.plusMonths(if (dragAccum > 0) -1 else 1)
-                            }
-                        },
-                        onDragCancel = { dragAccum = 0f },
-                        onHorizontalDrag = { change, amount ->
-                            change.consume()
-                            dragAccum += amount
-                        }
-                    )
-                }
+                .padding(vertical = 8.dp)
+                .combinedClickable(onClick = {
+                    scope.launch { pagerState.animateScrollToPage(12) }
+                }),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-                    .combinedClickable(onClick = { displayedMonth = YearMonth.now() }),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = monthTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "今天",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+            Text(
+                text = monthTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "今天",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cellWidth = maxWidth / 7
+            val pagerHeight = 26.dp + cellWidth * 1.15f * 6 + 8.dp
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth().height(pagerHeight)
+            ) { page ->
+                MonthGrid(
+                    month = months[page],
+                    selected = selectedDate,
+                    tasks = tasks,
+                    now = now,
+                    onSelect = { selectedDate = it },
+                    onLongPress = {
+                        addDate = it
+                        showAdd = true
+                    }
                 )
             }
-            MonthGrid(
-                month = displayedMonth,
-                selected = selectedDate,
-                tasks = tasks,
-                now = now,
-                onSelect = { selectedDate = it },
-                onLongPress = {
-                    addDate = it
-                    showAdd = true
-                }
-            )
         }
 
         DayAgenda(
@@ -218,25 +222,25 @@ private fun DayCell(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val circleColor = when {
+        isSelected && isLegalDay -> LegalGreenDark
+        isSelected -> MaterialTheme.colorScheme.primary
+        isLegalDay -> LegalGreen
+        else -> Color.Transparent
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
-                    .background(
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
-                        shape = CircleShape
-                    )
+                    .size(22.dp)
+                    .background(color = circleColor, shape = CircleShape)
                     .border(
-                        width = if (isToday && !isSelected) 1.5.dp else 0.dp,
+                        width = if (isToday && !isSelected && !isLegalDay) 1.5.dp else 0.dp,
                         color = MaterialTheme.colorScheme.primary,
                         shape = CircleShape
                     ),
@@ -246,17 +250,20 @@ private fun DayCell(
                     text = "${date.dayOfMonth}",
                     style = MaterialTheme.typography.bodySmall,
                     color = when {
-                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                        circleColor != Color.Transparent -> Color.White
                         isToday -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.size(width = 16.dp, height = 4.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                modifier = Modifier.size(width = 12.dp, height = 3.dp)
+            ) {
                 repeat(minOf(openCount, 3)) { i ->
                     Box(
                         Modifier
-                            .size(4.dp)
+                            .size(3.dp)
                             .background(
                                 if (i < overdueCount) PriorityColor.High else MaterialTheme.colorScheme.primary,
                                 CircleShape
@@ -269,22 +276,8 @@ private fun DayCell(
                 fontSize = 9.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (isLegalDay) androidx.compose.ui.graphics.Color(0xFF3BA55D)
-                else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (isLegalDay) LegalGreen else MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-        if (isLegalDay) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .background(
-                        androidx.compose.ui.graphics.Color(0xFF3BA55D),
-                        RoundedCornerShape(bottomStart = 4.dp)
-                    )
-                    .padding(horizontal = 3.dp, vertical = 1.dp)
-            ) {
-                Text("休", fontSize = 8.sp, color = androidx.compose.ui.graphics.Color.White)
-            }
         }
     }
 }
@@ -308,7 +301,7 @@ private fun DayAgenda(
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(vertical = 6.dp),
+        contentPadding = PaddingValues(top = 2.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {

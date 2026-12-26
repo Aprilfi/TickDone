@@ -3,6 +3,8 @@ package io.github.aprilfi.tickdone.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Cake
@@ -18,7 +20,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
@@ -82,21 +88,25 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
 
     val toggleWithUndo: (Task) -> Unit = { task ->
+        snackbarHostState.currentSnackbarData?.dismiss()
         vm.toggleCompleted(task)
         scope.launch {
             val result = snackbarHostState.showSnackbar(
                 message = if (task.completed) "已取消完成" else "已完成",
-                actionLabel = "撤销"
+                actionLabel = "撤销",
+                duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) vm.setCompleted(task, task.completed)
         }
     }
     val deleteWithUndo: (Task) -> Unit = { task ->
+        snackbarHostState.currentSnackbarData?.dismiss()
         vm.deleteTaskWithUndo(task)
         scope.launch {
             val result = snackbarHostState.showSnackbar(
                 message = "已删除「${task.title}」",
-                actionLabel = "撤销"
+                actionLabel = "撤销",
+                duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) vm.undoDelete()
         }
@@ -110,7 +120,32 @@ fun MainScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Surface(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 3.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            data.visuals.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        data.visuals.actionLabel?.let { label ->
+                            TextButton(onClick = { data.performAction() }) {
+                                Text(label, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+            }
+        },
         bottomBar = {
             if (!searchOpen) {
                 NavigationBar(

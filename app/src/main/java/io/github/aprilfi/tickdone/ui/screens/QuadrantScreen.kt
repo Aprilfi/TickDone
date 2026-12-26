@@ -86,9 +86,10 @@ private fun QuadrantGrid(
     val tasks by vm.allTasks.collectAsStateWithLifecycle()
     var showCompleted by rememberSaveable { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -140,16 +141,14 @@ private fun QuadrantGrid(
                 )
             }
         }
-
-        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            FloatingActionButton(
-                onClick = onAdd,
-                modifier = Modifier.align(Alignment.BottomEnd),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "新建任务")
-            }
+        }
+        FloatingActionButton(
+            onClick = onAdd,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 12.dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ) {
+            Icon(Icons.Rounded.Add, contentDescription = "新建任务")
         }
     }
 }
@@ -180,6 +179,7 @@ private fun QuadrantCell(
                     Quadrants.label(quadrant),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
+                    color = color,
                     modifier = Modifier.padding(start = 8.dp).weight(1f)
                 )
                 Text(
