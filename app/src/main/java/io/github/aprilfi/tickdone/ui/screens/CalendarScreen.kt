@@ -92,7 +92,8 @@ fun CalendarScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 2.dp)
+                .height(28.dp)
+                .padding(vertical = 0.dp)
                 .combinedClickable(onClick = {
                     selectedDate = LocalDate.now()
                     scope.launch { pagerState.animateScrollToPage(12) }
@@ -114,22 +115,24 @@ fun CalendarScreen(
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cellWidth = maxWidth / 7
-            val pagerHeight = 22.dp + cellWidth * 1.15f * 6 + 2.dp
+            val pagerHeight = 20.dp + cellWidth * 1.15f * 6
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxWidth().height(pagerHeight)
             ) { page ->
-                MonthGrid(
-                    month = months[page],
-                    selected = selectedDate,
-                    tasks = tasks,
-                    now = now,
-                    onSelect = { selectedDate = it },
-                    onLongPress = {
-                        addDate = it
-                        showAdd = true
-                    }
-                )
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    MonthGrid(
+                        month = months[page],
+                        selected = selectedDate,
+                        tasks = tasks,
+                        now = now,
+                        onSelect = { selectedDate = it },
+                        onLongPress = {
+                            addDate = it
+                            showAdd = true
+                        }
+                    )
+                }
             }
         }
 
@@ -167,7 +170,7 @@ private fun MonthGrid(
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val offset = month.atDay(1).dayOfWeek.value - 1
     Column {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
                 Text(
                     text = label,
@@ -238,7 +241,7 @@ private fun DayCell(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(24.dp)
                     .background(color = circleColor, shape = CircleShape)
                     .then(
                         if (isToday && !isSelected && !isLegalDay) {
@@ -261,7 +264,7 @@ private fun DayCell(
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(1.dp),
-                modifier = Modifier.size(width = 10.dp, height = 2.dp)
+                modifier = Modifier.size(width = 10.dp, height = 1.dp)
             ) {
                 repeat(minOf(openCount, 3)) { i ->
                     Box(
