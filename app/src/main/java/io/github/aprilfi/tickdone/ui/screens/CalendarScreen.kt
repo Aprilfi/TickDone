@@ -94,7 +94,7 @@ fun CalendarScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(28.dp)
-                .padding(bottom = 8.dp)
+                .padding(bottom = 12.dp)
                 .combinedClickable(onClick = {
                     selectedDate = LocalDate.now()
                     scope.launch { pagerState.animateScrollToPage(12) }
@@ -116,7 +116,7 @@ fun CalendarScreen(
 
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cellWidth = maxWidth / 7
-            val pagerHeight = 26.dp + cellWidth * 1.15f * currentWeeks
+            val pagerHeight = 26.dp + cellWidth * 1.0526f * currentWeeks
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxWidth().height(pagerHeight)
@@ -191,7 +191,7 @@ private fun MonthGrid(
                 for (dow in 0..6) {
                     val idx = week * 7 + dow - offset
                     val date = if (idx in 0 until month.lengthOfMonth()) month.atDay(idx + 1) else null
-                    Box(Modifier.weight(1f).aspectRatio(0.87f).padding(1.dp)) {
+                    Box(Modifier.weight(1f).aspectRatio(0.95f).padding(1.dp)) {
                         if (date != null) {
                             DayCell(
                                 date = date,
@@ -272,7 +272,11 @@ private fun DayCell(
             }
             Text(
                 text = holidayName ?: "",
-                fontSize = 9.sp,
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 9.sp,
+                    lineHeight = 10.sp,
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (isLegalDay) LegalGreen else MaterialTheme.colorScheme.onSurfaceVariant
