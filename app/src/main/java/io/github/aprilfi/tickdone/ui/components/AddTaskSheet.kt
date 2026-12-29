@@ -1,5 +1,11 @@
 package io.github.aprilfi.tickdone.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -143,7 +149,8 @@ fun AddTaskSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = Color.White,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = null
     ) {
         val statusBarsTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -154,7 +161,7 @@ fun AddTaskSheet(
                     .height(sheetHeight)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(top = 2.dp, bottom = 16.dp),
+                    .padding(top = 6.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
@@ -174,7 +181,7 @@ fun AddTaskSheet(
                                 indication = null,
                                 enabled = title.isNotBlank()
                             ) { submit() }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
 
@@ -441,47 +448,37 @@ private fun Segment(
 private fun PriorityBar(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(
-            "优先级",
-            fontSize = 13.sp,
-            color = Color(0xFF6B675F),
-            modifier = Modifier.padding(end = 8.dp)
-        )
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            listOf(
-                Quadrants.IMPORTANT_URGENT,
-                Quadrants.IMPORTANT_NOT_URGENT,
-                Quadrants.NOT_IMPORTANT_URGENT,
-                Quadrants.NOT_IMPORTANT_NOT_URGENT
-            ).forEach { quadrant ->
-                val color = Quadrants.color(quadrant)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(
-                            if (selected == quadrant) color else color.copy(alpha = 0.14f),
-                            RoundedCornerShape(10.dp)
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onSelect(quadrant) }
-                        .padding(vertical = 7.dp, horizontal = 2.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        Quadrants.label(quadrant),
-                        color = if (selected == quadrant) Color.White else color,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+        listOf(
+            Quadrants.IMPORTANT_URGENT,
+            Quadrants.IMPORTANT_NOT_URGENT,
+            Quadrants.NOT_IMPORTANT_URGENT,
+            Quadrants.NOT_IMPORTANT_NOT_URGENT
+        ).forEach { quadrant ->
+            val color = Quadrants.color(quadrant)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(
+                        if (selected == quadrant) color else color.copy(alpha = 0.12f),
+                        RoundedCornerShape(10.dp)
                     )
-                }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onSelect(quadrant) }
+                    .padding(vertical = 8.dp, horizontal = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    Quadrants.label(quadrant),
+                    color = if (selected == quadrant) Color.White else color,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -513,12 +510,6 @@ private fun CompactDatePicker(selectedMillis: Long, onPick: (Long) -> Unit) {
     val today = remember { LocalDate.now() }
     val selectedDate = dateOf(selectedMillis)
     var shown by remember { mutableStateOf(YearMonth.from(selectedDate)) }
-    val lead = shown.atDay(1).dayOfWeek.value - 1
-    val cells: List<Int?> = buildList {
-        repeat(lead) { add(null) }
-        for (d in 1..shown.lengthOfMonth()) add(d)
-        while (size % 7 != 0) add(null)
-    }
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -547,100 +538,134 @@ private fun CompactDatePicker(selectedMillis: Long, onPick: (Long) -> Unit) {
                 }
                 .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = { shown = shown.minusMonths(1) },
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(
-                        Icons.Rounded.ChevronLeft,
-                        contentDescription = "上个月",
-                        tint = Color(0xFF6B675F),
-                        modifier = Modifier.size(20.dp)
-                    )
+            AnimatedContent(
+                targetState = shown,
+                transitionSpec = {
+                    if (targetState > initialState) {
+                        (slideInHorizontally { it } + fadeIn()) togetherWith
+                            (slideOutHorizontally { -it } + fadeOut())
+                    } else {
+                        (slideInHorizontally { -it } + fadeIn()) togetherWith
+                            (slideOutHorizontally { it } + fadeOut())
+                    }
                 }
-                Text(
-                    "${shown.year}年${shown.monthValue}月",
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1A1A1C)
-                )
-                IconButton(
-                    onClick = { shown = shown.plusMonths(1) },
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(
-                        Icons.Rounded.ChevronRight,
-                        contentDescription = "下个月",
-                        tint = Color(0xFF6B675F),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-            Row {
-                listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
-                    Text(
-                        label,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(vertical = 4.dp),
-                        textAlign = TextAlign.Center,
-                        fontSize = 11.sp,
-                        color = Color(0xFF9A948B)
-                    )
-                }
-            }
-            cells.chunked(7).forEach { week ->
-                Row {
-                    week.forEach { day ->
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(38.dp),
-                            contentAlignment = Alignment.Center
+            ) { month ->
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { shown = month.minusMonths(1) },
+                            modifier = Modifier.size(34.dp)
                         ) {
-                            if (day != null) {
-                                val date = shown.atDay(day)
-                                val isSelected = date == selectedDate
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(
-                                        Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isSelected) Accent.QingLan else Color.Transparent)
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null
-                                            ) {
-                                                onPick(
-                                                    date.atStartOfDay(zone)
-                                                        .toInstant()
-                                                        .toEpochMilli()
-                                                )
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            "$day",
-                                            fontSize = 13.sp,
-                                            color = if (isSelected) Color.White else Color(0xFF333333)
-                                        )
-                                    }
-                                    Box(
-                                        Modifier
-                                            .size(3.dp)
-                                            .background(
-                                                if (date == today) Accent.EvaRed else Color.Transparent,
-                                                CircleShape
-                                            )
-                                    )
-                                }
+                            Icon(
+                                Icons.Rounded.ChevronLeft,
+                                contentDescription = "上个月",
+                                tint = Color(0xFF6B675F),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Text(
+                            "${month.year}年${month.monthValue}月",
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF1A1A1C)
+                        )
+                        IconButton(
+                            onClick = { shown = month.plusMonths(1) },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.ChevronRight,
+                                contentDescription = "下个月",
+                                tint = Color(0xFF6B675F),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Row {
+                        listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
+                            Text(
+                                label,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = 4.dp),
+                                textAlign = TextAlign.Center,
+                                fontSize = 11.sp,
+                                color = Color(0xFF9A948B)
+                            )
+                        }
+                    }
+                    cellsFor(month).chunked(7).forEach { week ->
+                        Row {
+                            week.forEach { day ->
+                                DayCell(
+                                    day = day,
+                                    month = month,
+                                    selectedDate = selectedDate,
+                                    today = today,
+                                    modifier = Modifier.weight(1f),
+                                    onPick = onPick
+                                )
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+private fun cellsFor(month: YearMonth): List<Int?> {
+    val lead = month.atDay(1).dayOfWeek.value - 1
+    return buildList {
+        repeat(lead) { add(null) }
+        for (d in 1..month.lengthOfMonth()) add(d)
+        while (size % 7 != 0) add(null)
+    }
+}
+
+@Composable
+private fun DayCell(
+    day: Int?,
+    month: YearMonth,
+    selectedDate: LocalDate,
+    today: LocalDate,
+    modifier: Modifier,
+    onPick: (Long) -> Unit
+) {
+    val zone = ZoneId.systemDefault()
+    Box(
+        modifier
+            .height(38.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (day != null) {
+            val date = month.atDay(day)
+            val isSelected = date == selectedDate
+            val isToday = date == today
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) Accent.QingLan else Color.Transparent)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        onPick(date.atStartOfDay(zone).toInstant().toEpochMilli())
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "$day",
+                    fontSize = 13.sp,
+                    color = when {
+                        isSelected -> Color.White
+                        isToday -> Accent.EvaRed
+                        else -> Color(0xFF333333)
+                    }
+                )
             }
         }
     }
