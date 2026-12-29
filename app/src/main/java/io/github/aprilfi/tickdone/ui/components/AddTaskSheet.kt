@@ -149,8 +149,7 @@ fun AddTaskSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = Color.White,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = null
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         val statusBarsTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -162,7 +161,7 @@ fun AddTaskSheet(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
                     .padding(top = 6.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -181,7 +180,7 @@ fun AddTaskSheet(
                                 indication = null,
                                 enabled = title.isNotBlank()
                             ) { submit() }
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
 
@@ -447,8 +446,10 @@ private fun Segment(
 @Composable
 private fun PriorityBar(selected: Int, onSelect: (Int) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SegmentTrack, RoundedCornerShape(50))
+            .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         listOf(
@@ -461,21 +462,22 @@ private fun PriorityBar(selected: Int, onSelect: (Int) -> Unit) {
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .clip(RoundedCornerShape(50))
                     .background(
-                        if (selected == quadrant) color else color.copy(alpha = 0.12f),
-                        RoundedCornerShape(10.dp)
+                        if (selected == quadrant) color else Color.Transparent,
+                        RoundedCornerShape(50)
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) { onSelect(quadrant) }
-                    .padding(vertical = 8.dp, horizontal = 2.dp),
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     Quadrants.label(quadrant),
                     color = if (selected == quadrant) Color.White else color,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
