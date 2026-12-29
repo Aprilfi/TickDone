@@ -149,41 +149,30 @@ fun AddTaskSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = Color.White,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(top = 6.dp, bottom = 2.dp)
+                    .width(32.dp)
+                    .height(3.dp)
+                    .background(Color(0xFFD8D5CF), RoundedCornerShape(2.dp))
+            )
+        }
     ) {
         val statusBarsTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val sheetHeight = maxHeight - statusBarsTop - 82.dp
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(sheetHeight)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 6.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+            Box(Modifier.fillMaxWidth().height(sheetHeight)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(sheetHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 44.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "添加",
-                        color = if (title.isNotBlank()) Accent.EvaRed else Accent.EvaRed.copy(alpha = 0.35f),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                enabled = title.isNotBlank()
-                            ) { submit() }
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
-
                 PlainField(
                     value = title,
                     onValueChange = { new ->
@@ -199,7 +188,8 @@ fun AddTaskSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(44.dp)
-                        .background(Color.White, RoundedCornerShape(12.dp))
+                        .background(Color.White, RoundedCornerShape(12.dp)),
+                    bottomLine = false
                 )
 
                 PlainField(
@@ -210,7 +200,8 @@ fun AddTaskSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(68.dp)
-                        .background(Color.White, RoundedCornerShape(12.dp))
+                        .background(Color.White, RoundedCornerShape(12.dp)),
+                    bottomLine = true
                 )
 
                 if (tagNames.isNotEmpty()) {
@@ -249,7 +240,11 @@ fun AddTaskSheet(
                     onPick = { showDatePicker = true }
                 )
 
-                PriorityBar(selected = quadrant, onSelect = { quadrant = it })
+                PriorityBar(
+                    selected = quadrant,
+                    onSelect = { quadrant = it },
+                    modifier = Modifier.padding(top = 10.dp)
+                )
 
                 if (showReminder) {
                     Row(
@@ -302,6 +297,23 @@ fun AddTaskSheet(
                     Spacer(Modifier.weight(1f))
                 }
             }
+                Text(
+                    "添加",
+                    color = if (title.isNotBlank()) Accent.EvaRed else Accent.EvaRed.copy(alpha = 0.35f),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 20.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = title.isNotBlank()
+                        ) { submit() }
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
         }
     }
 
@@ -325,37 +337,50 @@ private fun PlainField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    singleLine: Boolean = true
+    singleLine: Boolean = true,
+    bottomLine: Boolean = false
 ) {
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier,
-        singleLine = singleLine,
-        textStyle = TextStyle(
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-            color = Color(0xFF1A1A1C)
-        ),
-        cursorBrush = SolidColor(Accent.EvaRed),
-        decorationBox = { innerTextField ->
+    Box(modifier) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxSize(),
+            singleLine = singleLine,
+            textStyle = TextStyle(
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                color = Color(0xFF1A1A1C)
+            ),
+            cursorBrush = SolidColor(Accent.EvaRed),
+            decorationBox = { innerTextField ->
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            placeholder,
+                            fontSize = 15.sp,
+                            color = Color(0xFF9A948B)
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        )
+        if (bottomLine) {
             Box(
                 Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
-            ) {
-                if (value.isEmpty()) {
-                    Text(
-                        placeholder,
-                        fontSize = 15.sp,
-                        color = Color(0xFF9A948B)
-                    )
-                }
-                innerTextField()
-            }
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(1.dp)
+                    .background(Color(0xFFE0DED9))
+            )
         }
-    )
+    }
 }
 
 @Composable
@@ -444,9 +469,13 @@ private fun Segment(
 }
 
 @Composable
-private fun PriorityBar(selected: Int, onSelect: (Int) -> Unit) {
+private fun PriorityBar(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(SegmentTrack, RoundedCornerShape(50))
             .padding(3.dp),
