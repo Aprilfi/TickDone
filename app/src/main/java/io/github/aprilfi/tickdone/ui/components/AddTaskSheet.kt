@@ -3,35 +3,39 @@ package io.github.aprilfi.tickdone.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Loop
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -39,12 +43,8 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +54,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,7 +73,8 @@ import io.github.aprilfi.tickdone.util.dateOf
 import io.github.aprilfi.tickdone.util.formatShortDate
 import io.github.aprilfi.tickdone.util.startOfDay
 import java.time.LocalDate
-import java.time.ZoneOffset
+import java.time.YearMonth
+import java.time.ZoneId
 
 private val SegmentTrack = Color(0xFFEFECE6)
 private val ToolCircle = Color(0xFFECEAE4)
@@ -115,6 +120,23 @@ fun AddTaskSheet(
     var showRepeat by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
 
+    val submit = {
+        val cleanedTitle = QuickParser.parse(title).title
+        vm.addTaskWithTagNames(
+            targetListId,
+            cleanedTitle,
+            dueAt,
+            hasTime,
+            quadrant,
+            reminderOffset,
+            tagNames,
+            notes,
+            repeatRule,
+            false
+        )
+        onDismiss()
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -130,211 +152,203 @@ fun AddTaskSheet(
                     .height(sheetHeight)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(top = 8.dp, bottom = 16.dp),
+                    .padding(top = 6.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-            TextField(
-                value = title,
-                onValueChange = { new ->
-                    title = new
-                    val parsed = QuickParser.parse(new)
-                    if (parsed.dueAt != null) {
-                        dueAt = parsed.dueAt
-                        hasTime = parsed.hasTime
-                    }
-                    tagNames = parsed.tags
-                },
-                modifier = Modifier.fillMaxWidth().height(42.dp),
-                placeholder = { Text("准备做什么？", color = Color(0xFF9A948B)) },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
-                shape = RoundedCornerShape(12.dp),
-                colors = borderlessFieldColors()
-            )
-
-            TextField(
-                value = notes,
-                onValueChange = { notes = it },
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-                placeholder = { Text("添加描述", color = Color(0xFF9A948B)) },
-                minLines = 2,
-                maxLines = 3,
-                textStyle = MaterialTheme.typography.bodySmall,
-                shape = RoundedCornerShape(12.dp),
-                colors = borderlessFieldColors()
-            )
-
-            if (tagNames.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    tagNames.forEach { name ->
-                        InputChip(
-                            selected = true,
-                            onClick = { tagNames = tagNames - name },
-                            label = { Text("#$name") },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    contentDescription = "清除",
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-
-            DateSegmentBar(
-                dueAt = dueAt,
-                today = today,
-                onToday = {
-                    dueAt = todayStartMillis
-                    hasTime = false
-                },
-                onTomorrow = {
-                    dueAt = tomorrowStartMillis
-                    hasTime = false
-                },
-                onPick = { showDatePicker = true }
-            )
-
-            PriorityBar(selected = quadrant, onSelect = { quadrant = it })
-
-            if (showReminder) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val options: List<Pair<Int?, String>> = if (hasTime) {
-                        listOf(
-                            null to "不提醒", 0 to "准时", 10 to "提前 10 分钟",
-                            30 to "提前 30 分钟", 60 to "提前 1 小时", 1440 to "提前 1 天"
-                        )
-                    } else {
-                        listOf(null to "不提醒", 0 to "当天 9:00")
-                    }
-                    options.forEach { (offset, label) ->
-                        FilterChip(
-                            selected = reminderOffset == offset,
-                            onClick = { reminderOffset = offset },
-                            label = { Text(label) }
-                        )
-                    }
-                }
-            }
-
-            if (showRepeat) {
-                RepeatSelector(repeatRule) { repeatRule = it }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CircleToolButton(onClick = { showReminder = !showReminder }) {
-                    Icon(
-                        Icons.Rounded.Alarm,
-                        contentDescription = "提醒",
-                        modifier = Modifier.size(20.dp),
-                        tint = if (showReminder) Accent.EvaRed else MaterialTheme.colorScheme.onSurfaceVariant
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "添加",
+                        color = if (title.isNotBlank()) Accent.EvaRed else Accent.EvaRed.copy(alpha = 0.35f),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                enabled = title.isNotBlank()
+                            ) { submit() }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                CircleToolButton(onClick = { showRepeat = !showRepeat }) {
-                    Icon(
-                        Icons.Rounded.Loop,
-                        contentDescription = "重复",
-                        modifier = Modifier.size(20.dp),
-                        tint = if (showRepeat) Accent.EvaRed else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                Button(
-                    onClick = {
-                        val cleanedTitle = QuickParser.parse(title).title
-                        vm.addTaskWithTagNames(
-                            targetListId,
-                            cleanedTitle,
-                            dueAt,
-                            hasTime,
-                            quadrant,
-                            reminderOffset,
-                            tagNames,
-                            notes,
-                            repeatRule,
-                            false
-                        )
-                        onDismiss()
+
+                PlainField(
+                    value = title,
+                    onValueChange = { new ->
+                        title = new
+                        val parsed = QuickParser.parse(new)
+                        if (parsed.dueAt != null) {
+                            dueAt = parsed.dueAt
+                            hasTime = parsed.hasTime
+                        }
+                        tagNames = parsed.tags
                     },
-                    enabled = title.isNotBlank(),
-                    modifier = Modifier.height(44.dp),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Accent.EvaRed,
-                        contentColor = Color.White,
-                        disabledContainerColor = Accent.EvaRed.copy(alpha = 0.35f),
-                        disabledContentColor = Color.White
-                    )
-                ) {
-                    Text("添加", style = MaterialTheme.typography.titleSmall)
+                    placeholder = "准备做什么？",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(Color.White, RoundedCornerShape(12.dp))
+                )
+
+                PlainField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    placeholder = "添加描述",
+                    singleLine = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(68.dp)
+                        .background(Color.White, RoundedCornerShape(12.dp))
+                )
+
+                if (tagNames.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        tagNames.forEach { name ->
+                            InputChip(
+                                selected = true,
+                                onClick = { tagNames = tagNames - name },
+                                label = { Text("#$name") },
+                                trailingIcon = {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "清除",
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            )
+                        }
+                    }
                 }
-            }
+
+                DateSegmentBar(
+                    dueAt = dueAt,
+                    today = today,
+                    onToday = {
+                        dueAt = todayStartMillis
+                        hasTime = false
+                    },
+                    onTomorrow = {
+                        dueAt = tomorrowStartMillis
+                        hasTime = false
+                    },
+                    onPick = { showDatePicker = true }
+                )
+
+                PriorityBar(selected = quadrant, onSelect = { quadrant = it })
+
+                if (showReminder) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val options: List<Pair<Int?, String>> = if (hasTime) {
+                            listOf(
+                                null to "不提醒", 0 to "准时", 10 to "提前 10 分钟",
+                                30 to "提前 30 分钟", 60 to "提前 1 小时", 1440 to "提前 1 天"
+                            )
+                        } else {
+                            listOf(null to "不提醒", 0 to "当天 9:00")
+                        }
+                        options.forEach { (offset, label) ->
+                            FilterChip(
+                                selected = reminderOffset == offset,
+                                onClick = { reminderOffset = offset },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+
+                if (showRepeat) {
+                    RepeatSelector(repeatRule) { repeatRule = it }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircleToolButton(onClick = { showReminder = !showReminder }) {
+                        Icon(
+                            Icons.Rounded.Alarm,
+                            contentDescription = "提醒",
+                            modifier = Modifier.size(20.dp),
+                            tint = if (showReminder) Accent.EvaRed else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    CircleToolButton(onClick = { showRepeat = !showRepeat }) {
+                        Icon(
+                            Icons.Rounded.Loop,
+                            contentDescription = "重复",
+                            modifier = Modifier.size(20.dp),
+                            tint = if (showRepeat) Accent.EvaRed else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
 
     if (showDatePicker) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = dueAt?.let {
-                dateOf(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            } ?: System.currentTimeMillis()
-        )
-        LaunchedEffect(state.selectedDateMillis) {
-            state.selectedDateMillis?.let { picked ->
-                if (dateOf(picked) != dateOf(dueAt ?: picked)) {
-                    dueAt = startOfDay(picked)
-                    hasTime = false
-                    showDatePicker = false
-                }
-            }
-        }
         Dialog(
             onDismissRequest = { showDatePicker = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color.White
-            ) {
-                Column {
-                    Spacer(Modifier.height(24.dp))
-                    DatePicker(
-                        state = state,
-                        showModeToggle = false,
-                        title = null,
-                        headline = null,
-                        colors = DatePickerDefaults.colors(
-                            containerColor = Color.White
-                        ),
-                        modifier = Modifier.padding(horizontal = 0.dp)
-                    )
-                }
+            CompactDatePicker(selectedMillis = dueAt ?: todayStartMillis) { pickedMillis ->
+                dueAt = pickedMillis
+                hasTime = false
+                showDatePicker = false
             }
         }
     }
 }
 
 @Composable
-private fun borderlessFieldColors() = TextFieldDefaults.colors(
-    focusedContainerColor = Color.White,
-    unfocusedContainerColor = Color.White,
-    disabledContainerColor = Color.White,
-    focusedIndicatorColor = Color.Transparent,
-    unfocusedIndicatorColor = Color.Transparent,
-    disabledIndicatorColor = Color.Transparent
-)
+private fun PlainField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = true
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        singleLine = singleLine,
+        textStyle = TextStyle(
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            color = Color(0xFF1A1A1C)
+        ),
+        cursorBrush = SolidColor(Accent.EvaRed),
+        decorationBox = { innerTextField ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        placeholder,
+                        fontSize = 15.sp,
+                        color = Color(0xFF9A948B)
+                    )
+                }
+                innerTextField()
+            }
+        }
+    )
+}
 
 @Composable
 private fun DateSegmentBar(
@@ -353,7 +367,8 @@ private fun DateSegmentBar(
         modifier = Modifier
             .fillMaxWidth(0.66f)
             .background(SegmentTrack, RoundedCornerShape(50))
-            .padding(3.dp)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Segment("今天", isToday, Modifier.weight(1f), onClick = onToday)
         Segment("明天", isTomorrow, Modifier.weight(1f), onClick = onTomorrow)
@@ -379,7 +394,11 @@ private fun Segment(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(if (selected) Accent.EvaRed else Color.Transparent, RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
             .padding(vertical = 5.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -429,11 +448,8 @@ private fun PriorityBar(selected: Int, onSelect: (Int) -> Unit) {
             modifier = Modifier.padding(end = 8.dp)
         )
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .background(SegmentTrack, RoundedCornerShape(50))
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             listOf(
                 Quadrants.IMPORTANT_URGENT,
@@ -449,7 +465,10 @@ private fun PriorityBar(selected: Int, onSelect: (Int) -> Unit) {
                             if (selected == quadrant) color else color.copy(alpha = 0.14f),
                             RoundedCornerShape(50)
                         )
-                        .clickable { onSelect(quadrant) }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onSelect(quadrant) }
                         .padding(vertical = 6.dp, horizontal = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -475,9 +494,135 @@ private fun CircleToolButton(
         modifier = Modifier
             .size(42.dp)
             .background(ToolCircle, CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         content()
+    }
+}
+
+@Composable
+private fun CompactDatePicker(selectedMillis: Long, onPick: (Long) -> Unit) {
+    val zone = remember { ZoneId.systemDefault() }
+    val today = remember { LocalDate.now() }
+    val selectedDate = dateOf(selectedMillis)
+    var shown by remember { mutableStateOf(YearMonth.from(selectedDate)) }
+    val lead = shown.atDay(1).dayOfWeek.value - 1
+    val cells: List<Int?> = buildList {
+        repeat(lead) { add(null) }
+        for (d in 1..shown.lengthOfMonth()) add(d)
+        while (size % 7 != 0) add(null)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White,
+        shadowElevation = 6.dp
+    ) {
+        Column(
+            Modifier
+                .width(300.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { shown = shown.minusMonths(1) },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.ChevronLeft,
+                        contentDescription = "上个月",
+                        tint = Color(0xFF6B675F),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Text(
+                    "${shown.year}年${shown.monthValue}月",
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF1A1A1C)
+                )
+                IconButton(
+                    onClick = { shown = shown.plusMonths(1) },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.ChevronRight,
+                        contentDescription = "下个月",
+                        tint = Color(0xFF6B675F),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Row {
+                listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
+                    Text(
+                        label,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 4.dp),
+                        textAlign = TextAlign.Center,
+                        fontSize = 11.sp,
+                        color = Color(0xFF9A948B)
+                    )
+                }
+            }
+            cells.chunked(7).forEach { week ->
+                Row {
+                    week.forEach { day ->
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(38.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (day != null) {
+                                val date = shown.atDay(day)
+                                val isSelected = date == selectedDate
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(
+                                        Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) Accent.QingLan else Color.Transparent)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null
+                                            ) {
+                                                onPick(
+                                                    date.atStartOfDay(zone)
+                                                        .toInstant()
+                                                        .toEpochMilli()
+                                                )
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            "$day",
+                                            fontSize = 13.sp,
+                                            color = if (isSelected) Color.White else Color(0xFF333333)
+                                        )
+                                    }
+                                    Box(
+                                        Modifier
+                                            .size(3.dp)
+                                            .background(
+                                                if (date == today) Accent.EvaRed else Color.Transparent,
+                                                CircleShape
+                                            )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -221,7 +221,7 @@ fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "TickDone v0.5.3 · GPL-3.0",
+                    "TickDone v0.5.4 · GPL-3.0",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)

@@ -1,9 +1,17 @@
 package io.github.aprilfi.tickdone.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -15,9 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -152,14 +157,26 @@ fun MainScreen(
         },
         bottomBar = {
             if (!searchOpen) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp
                 ) {
-                    tabs.forEachIndexed { index, tab ->
-                        NavigationBarItem(
-                            selected = tabIndex == index,
-                            onClick = {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .height(52.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        tabs.forEachIndexed { index, tab ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {
                                 tabIndex = index
                                 openListId = null
                                 settingsOpen = false
@@ -168,19 +185,18 @@ fun MainScreen(
                                 detailTaskId = null
                                 actionsTaskId = null
                                 showAdd = false
-                            },
-                            icon = {
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(
                                     tab.icon,
                                     contentDescription = tab.label,
-                                    tint = if (tabIndex == index) Accent.EvaRed else LocalContentColor.current
+                                    tint = if (tabIndex == index) Accent.EvaRed else LocalContentColor.current,
+                                    modifier = Modifier.size(24.dp)
                                 )
-                            },
-                            label = null,
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = Color.Transparent
-                            )
-                        )
+                            }
+                        }
                     }
                 }
             }
