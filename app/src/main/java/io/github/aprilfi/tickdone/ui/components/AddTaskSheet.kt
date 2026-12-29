@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.ui.theme.Accent
@@ -67,7 +71,6 @@ import io.github.aprilfi.tickdone.util.startOfDay
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-private val SheetCream = Color(0xFFFAF7F1)
 private val SegmentTrack = Color(0xFFEFECE6)
 private val ToolCircle = Color(0xFFECEAE4)
 
@@ -90,7 +93,9 @@ fun AddTaskSheet(
         confirmValueChange = { target ->
             if (target == SheetValue.Hidden) {
                 val st = stateHolder[0]
-                st != null && st.requireOffset() > dismissThresholdPx
+                if (st == null) return@rememberModalBottomSheetState true
+                val offset = st.requireOffset()
+                offset == 0f || offset > dismissThresholdPx
             } else {
                 true
             }
@@ -113,17 +118,21 @@ fun AddTaskSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = SheetCream,
+        containerColor = Color.White,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        val statusBarsTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val sheetHeight = maxHeight - statusBarsTop - 82.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(sheetHeight)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
             TextField(
                 value = title,
                 onValueChange = { new ->
@@ -135,21 +144,23 @@ fun AddTaskSheet(
                     }
                     tagNames = parsed.tags
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(42.dp),
                 placeholder = { Text("准备做什么？", color = Color(0xFF9A948B)) },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                textStyle = MaterialTheme.typography.bodyMedium,
+                shape = RoundedCornerShape(12.dp),
                 colors = borderlessFieldColors()
             )
 
             TextField(
                 value = notes,
                 onValueChange = { notes = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(64.dp),
                 placeholder = { Text("添加描述", color = Color(0xFF9A948B)) },
                 minLines = 2,
-                maxLines = 4,
-                shape = RoundedCornerShape(14.dp),
+                maxLines = 3,
+                textStyle = MaterialTheme.typography.bodySmall,
+                shape = RoundedCornerShape(12.dp),
                 colors = borderlessFieldColors()
             )
 
@@ -270,6 +281,7 @@ fun AddTaskSheet(
                     Text("添加", style = MaterialTheme.typography.titleSmall)
                 }
             }
+            }
         }
     }
 
@@ -288,23 +300,25 @@ fun AddTaskSheet(
                 }
             }
         }
-        Dialog(onDismissRequest = { showDatePicker = false }) {
+        Dialog(
+            onDismissRequest = { showDatePicker = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp
+                color = Color.White
             ) {
                 Column {
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(24.dp))
                     DatePicker(
                         state = state,
                         showModeToggle = false,
                         title = null,
                         headline = null,
                         colors = DatePickerDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surface
+                            containerColor = Color.White
                         ),
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        modifier = Modifier.padding(horizontal = 0.dp)
                     )
                 }
             }
@@ -337,9 +351,9 @@ private fun DateSegmentBar(
 
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth(0.66f)
             .background(SegmentTrack, RoundedCornerShape(50))
-            .padding(4.dp)
+            .padding(3.dp)
     ) {
         Segment("今天", isToday, Modifier.weight(1f), onClick = onToday)
         Segment("明天", isTomorrow, Modifier.weight(1f), onClick = onTomorrow)
@@ -366,7 +380,7 @@ private fun Segment(
             .clip(RoundedCornerShape(50))
             .background(if (selected) Accent.EvaRed else Color.Transparent, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(vertical = 7.dp, horizontal = 6.dp),
+            .padding(vertical = 5.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -376,7 +390,7 @@ private fun Segment(
             Text(
                 label,
                 color = if (selected) Color.White else Color(0xFF6B675F),
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -406,33 +420,47 @@ private fun Segment(
 private fun PriorityBar(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        listOf(
-            Quadrants.IMPORTANT_URGENT,
-            Quadrants.IMPORTANT_NOT_URGENT,
-            Quadrants.NOT_IMPORTANT_URGENT,
-            Quadrants.NOT_IMPORTANT_NOT_URGENT
-        ).forEach { quadrant ->
-            val color = Quadrants.color(quadrant)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(
-                        if (selected == quadrant) color else color.copy(alpha = 0.14f),
-                        RoundedCornerShape(12.dp)
+        Text(
+            "优先级",
+            fontSize = 13.sp,
+            color = Color(0xFF6B675F),
+            modifier = Modifier.padding(end = 8.dp)
+        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .background(SegmentTrack, RoundedCornerShape(50))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(
+                Quadrants.IMPORTANT_URGENT,
+                Quadrants.IMPORTANT_NOT_URGENT,
+                Quadrants.NOT_IMPORTANT_URGENT,
+                Quadrants.NOT_IMPORTANT_NOT_URGENT
+            ).forEach { quadrant ->
+                val color = Quadrants.color(quadrant)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(
+                            if (selected == quadrant) color else color.copy(alpha = 0.14f),
+                            RoundedCornerShape(50)
+                        )
+                        .clickable { onSelect(quadrant) }
+                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        Quadrants.label(quadrant),
+                        color = if (selected == quadrant) Color.White else color,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    .clickable { onSelect(quadrant) }
-                    .padding(vertical = 8.dp, horizontal = 2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    Quadrants.label(quadrant),
-                    color = if (selected == quadrant) Color.White else color,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                }
             }
         }
     }
