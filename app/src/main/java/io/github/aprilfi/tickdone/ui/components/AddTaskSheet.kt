@@ -4,17 +4,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -24,17 +20,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,16 +34,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.util.QuickParser
+import io.github.aprilfi.tickdone.util.dateOf
 import io.github.aprilfi.tickdone.util.formatShortDate
-import io.github.aprilfi.tickdone.util.formatTime
 import io.github.aprilfi.tickdone.util.startOfDay
-import java.time.Instant
-import java.time.ZoneId
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,17 +52,19 @@ fun AddTaskSheet(
     onDismiss: () -> Unit,
     initialDueAt: Long? = null
 ) {
+    val today = remember { LocalDate.now() }
+    val todayStartMillis = remember { startOfDay(System.currentTimeMillis()) }
+    val tomorrowStartMillis = remember { todayStartMillis + 86_400_000L }
+
     var title by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
-    var dueAt by remember { mutableStateOf(initialDueAt) }
+    var dueAt by remember { mutableStateOf(initialDueAt ?: todayStartMillis) }
     var hasTime by remember { mutableStateOf(false) }
     var quadrant by remember { mutableIntStateOf(Task.QUADRANT_UNCLASSIFIED) }
     var tagNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var reminderOffset by remember { mutableStateOf<Int?>(null) }
-    var continuous by remember { mutableStateOf(false) }
     var repeatRule by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -85,11 +78,6 @@ fun AddTaskSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "新建任务",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
-            )
             TextField(
                 value = title,
                 onValueChange = { new ->
@@ -102,81 +90,63 @@ fun AddTaskSheet(
                     tagNames = parsed.tags
                 },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("准备做什么？支持：明天下午3点 开会 #工作") }
+                placeholder = { Text("准备做什么？") }
+            )
+
+            if (tagNames.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    tagNames.forEach { name ->
+                        InputChip(
+                            selected = true,
+                            onClick = { tagNames = tagNames - name },
+                            label = { Text("#$name") },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "清除",
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            DateCapsuleRow(
+                dueAt = dueAt,
+                today = today,
+                onToday = {
+                    dueAt = todayStartMillis
+                    hasTime = false
+                },
+                onTomorrow = {
+                    dueAt = tomorrowStartMillis
+                    hasTime = false
+                },
+                onPick = { showDatePicker = true }
             )
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                dueAt?.let { due ->
-                    InputChip(
-                        selected = true,
-                        onClick = { dueAt = null; hasTime = false },
-                        label = {
-                            Text(
-                                if (hasTime) "${formatShortDate(due)} ${formatTime(due)}"
-                                else formatShortDate(due)
-                            )
-                        },
-                        trailingIcon = {
-                            Icon(Icons.Rounded.Close, contentDescription = "清除", modifier = Modifier.size(14.dp))
-                        }
+                val options: List<Pair<Int?, String>> = if (hasTime) {
+                    listOf(
+                        null to "不提醒", 0 to "准时", 10 to "提前 10 分钟",
+                        30 to "提前 30 分钟", 60 to "提前 1 小时", 1440 to "提前 1 天"
                     )
+                } else {
+                    listOf(null to "不提醒", 0 to "当天 9:00")
                 }
-                tagNames.forEach { name ->
-                    InputChip(
-                        selected = true,
-                        onClick = { tagNames = tagNames - name },
-                        label = { Text("#$name") },
-                        trailingIcon = {
-                            Icon(Icons.Rounded.Close, contentDescription = "清除", modifier = Modifier.size(14.dp))
-                        }
+                options.forEach { (offset, label) ->
+                    FilterChip(
+                        selected = reminderOffset == offset,
+                        onClick = { reminderOffset = offset },
+                        label = { Text(label) }
                     )
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { showDatePicker = true }) {
-                    Icon(Icons.Rounded.Event, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(dueAt?.let { formatShortDate(it) } ?: "添加日期")
-                }
-                if (dueAt != null) {
-                    Text("具体时间", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
-                    Switch(checked = hasTime, onCheckedChange = { hasTime = it })
-                    if (hasTime) {
-                        TextButton(onClick = { showTimePicker = true }) {
-                            Text(dueAt?.let { formatTime(it) } ?: "选时间")
-                        }
-                    }
-                }
-            }
-
-            if (dueAt != null) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val options: List<Pair<Int?, String>> = if (hasTime) {
-                        listOf(
-                            null to "不提醒", 0 to "准时", 10 to "提前 10 分钟",
-                            30 to "提前 30 分钟", 60 to "提前 1 小时", 1440 to "提前 1 天"
-                        )
-                    } else {
-                        listOf(null to "不提醒", 0 to "当天 9:00")
-                    }
-                    options.forEach { (offset, label) ->
-                        FilterChip(
-                            selected = reminderOffset == offset,
-                            onClick = { reminderOffset = offset },
-                            label = { Text(label) }
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("持续提醒", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = continuous, onCheckedChange = { continuous = it })
                 }
             }
 
@@ -203,11 +173,11 @@ fun AddTaskSheet(
                         dueAt,
                         hasTime,
                         quadrant,
-                        if (dueAt != null) (reminderOffset ?: 0) else null,
+                        reminderOffset,
                         tagNames,
                         notes,
                         repeatRule,
-                        continuous
+                        false
                     )
                     onDismiss()
                 },
@@ -221,49 +191,70 @@ fun AddTaskSheet(
 
     if (showDatePicker) {
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = dueAt ?: System.currentTimeMillis()
+            initialSelectedDateMillis = dueAt?.let {
+                dateOf(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            } ?: System.currentTimeMillis()
         )
+        LaunchedEffect(state.selectedDateMillis) {
+            state.selectedDateMillis?.let { picked ->
+                if (dateOf(picked) != dateOf(dueAt ?: picked)) {
+                    dueAt = startOfDay(picked)
+                    hasTime = false
+                    showDatePicker = false
+                }
+            }
+        }
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { dueAt = startOfDay(it) }
-                    showDatePicker = false
-                }) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
-            }
+            confirmButton = {},
+            dismissButton = {}
         ) {
-            DatePicker(state = state, showModeToggle = false)
+            DatePicker(
+                state = state,
+                showModeToggle = false,
+                title = null,
+                headline = null
+            )
         }
     }
+}
 
-    if (showTimePicker && dueAt != null) {
-        val initial = remember {
-            val zdt = Instant.ofEpochMilli(dueAt!!).atZone(ZoneId.systemDefault())
-            zdt.hour to zdt.minute
-        }
-        val timeState = rememberTimePickerState(
-            initialHour = initial.first,
-            initialMinute = initial.second,
-            is24Hour = true
+@Composable
+private fun DateCapsuleRow(
+    dueAt: Long?,
+    today: LocalDate,
+    onToday: () -> Unit,
+    onTomorrow: () -> Unit,
+    onPick: () -> Unit
+) {
+    val dueDate = dueAt?.let { dateOf(it) }
+    val isToday = dueDate == today
+    val isTomorrow = dueDate == today.plusDays(1)
+    val customLabel = if (isToday || isTomorrow) {
+        "选择日期"
+    } else {
+        dueAt?.let { formatShortDate(it) } ?: "选择日期"
+    }
+
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilterChip(
+            selected = isToday,
+            onClick = onToday,
+            label = { Text("今天") }
         )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    val zdt = Instant.ofEpochMilli(dueAt!!).atZone(ZoneId.systemDefault())
-                        .withHour(timeState.hour).withMinute(timeState.minute)
-                    dueAt = zdt.toInstant().toEpochMilli()
-                    hasTime = true
-                    showTimePicker = false
-                }) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text("取消") }
-            },
-            text = { TimePicker(state = timeState) }
+        FilterChip(
+            selected = isTomorrow,
+            onClick = onTomorrow,
+            label = { Text("明天") }
+        )
+        FilterChip(
+            selected = !isToday && !isTomorrow,
+            onClick = onPick,
+            label = { Text(customLabel) }
         )
     }
 }

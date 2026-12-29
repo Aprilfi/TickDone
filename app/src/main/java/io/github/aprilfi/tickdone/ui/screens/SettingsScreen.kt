@@ -2,8 +2,6 @@ package io.github.aprilfi.tickdone.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,16 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudSync
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -32,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,7 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,16 +49,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     vm: MainViewModel,
-    onBack: () -> Unit,
-    onOpenAchievements: () -> Unit
+    onBack: () -> Unit
 ) {
-    val state by vm.rewardState.collectAsStateWithLifecycle()
     val theme by vm.theme.collectAsStateWithLifecycle()
     val syncStatus by vm.syncStatus.collectAsStateWithLifecycle()
-    val goal = state?.dailyGoal ?: 5
-    val notify = state?.notifyMilestones ?: true
 
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val settings = vm.settings
     var webdavUrl by remember { mutableStateOf(settings.webdavUrl) }
     var webdavUser by remember { mutableStateOf(settings.webdavUser) }
@@ -117,21 +106,6 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
-
-        SettingsCard {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAchievements).padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    "我的成就",
-                    modifier = Modifier.weight(1f).padding(start = 12.dp),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Icon(Icons.Rounded.ChevronRight, contentDescription = null)
-            }
-        }
 
         SettingsCard {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -204,7 +178,9 @@ fun SettingsScreen(
                 }
                 Text("同步间隔", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp))
                 Row(
-                    modifier = Modifier.padding(top = 6.dp),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf("关闭" to 0, "15 分钟" to 15, "30 分钟" to 30, "60 分钟" to 60).forEach { (label, minutes) ->
@@ -242,40 +218,23 @@ fun SettingsScreen(
         }
 
         SettingsCard {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("每日目标", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                TextButton(onClick = { if (goal > 1) vm.setDailyGoal(goal - 1) }) { Text("−") }
-                Text("$goal 个", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = { vm.setDailyGoal(goal + 1) }) { Text("＋") }
-            }
-        }
-
-        SettingsCard {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    "连胜与达标通知",
-                    modifier = Modifier.weight(1f).padding(start = 12.dp),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Switch(checked = notify, onCheckedChange = { vm.setNotifyMilestones(it) })
-            }
-        }
-
-        SettingsCard {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "TickDone v0.5.0 · GPL-3.0\n本地优先 · 无广告 · 无埋点",
+                    "TickDone v0.5.1 · GPL-3.0",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
+                )
+                Text(
+                    "GitHub 仓库：github.com/Aprilfi/TickDone",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .clickable {
+                            uriHandler.openUri("https://github.com/Aprilfi/TickDone")
+                        }
                 )
             }
         }

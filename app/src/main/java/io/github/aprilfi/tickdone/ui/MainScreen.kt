@@ -1,10 +1,14 @@
 package io.github.aprilfi.tickdone.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Cake
@@ -13,9 +17,11 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -33,12 +39,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
+import io.github.aprilfi.tickdone.ui.theme.Accent
 import io.github.aprilfi.tickdone.ui.components.AddTaskSheet
 import io.github.aprilfi.tickdone.ui.components.TaskActionsSheet
 import io.github.aprilfi.tickdone.ui.components.TaskDetailSheet
@@ -150,7 +159,8 @@ fun MainScreen(
             if (!searchOpen) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.height(64.dp)
                 ) {
                     tabs.forEachIndexed { index, tab ->
                         NavigationBarItem(
@@ -165,8 +175,28 @@ fun MainScreen(
                                 actionsTaskId = null
                                 showAdd = false
                             },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) }
+                            icon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (tabIndex == index) Accent.EvaRed else Color.Transparent
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        tab.icon,
+                                        contentDescription = tab.label,
+                                        tint = if (tabIndex == index) Color.White else LocalContentColor.current,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            },
+                            label = null,
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = Color.Transparent
+                            )
                         )
                     }
                 }
@@ -177,8 +207,7 @@ fun MainScreen(
             if (settingsOpen) {
                 SettingsScreen(
                     vm = vm,
-                    onBack = { settingsOpen = false },
-                    onOpenAchievements = { achievementsOpen = true }
+                    onBack = { settingsOpen = false }
                 )
             } else if (achievementsOpen) {
                 AchievementsScreen(vm = vm, onBack = { achievementsOpen = false })
