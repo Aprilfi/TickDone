@@ -145,6 +145,7 @@ class TaskRepository(
         val baseLdt = Instant.ofEpochMilli(base).atZone(zone).toLocalDateTime()
         val next = RecurrenceCodec.nextOccurrence(baseLdt, rule) ?: return
         val nextDue = next.atZone(zone).toInstant().toEpochMilli()
+        if (taskDao.countChildOnDate(parent.id, nextDue) > 0) return
         val order = taskDao.nextSortOrder(parent.listId)
         val childId = taskDao.insert(
             parent.copy(
@@ -155,8 +156,8 @@ class TaskRepository(
                 createdAt = now(),
                 updatedAt = now(),
                 sortOrder = order,
-                repeatParentId = parent.id,
-                repeatBase = base
+            repeatParentId = parent.id,
+            repeatBase = null
             )
         )
         val parentDetails = taskDao.getById(parent.id)

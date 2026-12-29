@@ -109,7 +109,9 @@ fun CountdownScreen(vm: MainViewModel) {
         }
         FloatingActionButton(
             onClick = { showTypeSheet = true },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            containerColor = io.github.aprilfi.tickdone.ui.theme.Accent.EvaRed,
+            contentColor = androidx.compose.ui.graphics.Color.White
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "添加纪念日")
         }

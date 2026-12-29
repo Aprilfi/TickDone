@@ -41,6 +41,7 @@ import io.github.aprilfi.tickdone.ui.theme.PriorityColor
 import io.github.aprilfi.tickdone.util.SmartListType
 import io.github.aprilfi.tickdone.util.buildSmartList
 import io.github.aprilfi.tickdone.util.todayTitle
+import io.github.aprilfi.tickdone.ui.theme.Accent
 
 private val typeTitles = mapOf(
     SmartListType.TODAY to "今天",
@@ -61,7 +62,6 @@ fun SmartListScreen(
     onSettingsClick: () -> Unit = {}
 ) {
     val tasks by vm.allTasks.collectAsStateWithLifecycle()
-    val reward by vm.rewardState.collectAsStateWithLifecycle()
     var typeIndex by rememberSaveable { mutableIntStateOf(0) }
     val type = SmartListType.entries[typeIndex]
     val now = remember { System.currentTimeMillis() }
@@ -85,9 +85,8 @@ fun SmartListScreen(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    val streak = reward?.currentStreak ?: 0
                     Text(
-                        text = if (streak > 0) "🔥 $streak" else "🔥",
+                        text = "🔥",
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier
                             .clickable(onClick = onFlameClick)
@@ -161,7 +160,9 @@ fun SmartListScreen(
         }
         FloatingActionButton(
             onClick = onAdd,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            containerColor = Accent.EvaRed,
+            contentColor = androidx.compose.ui.graphics.Color.White
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "新建任务")
         }

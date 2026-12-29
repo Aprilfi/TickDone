@@ -158,6 +158,12 @@ fun MainScreen(
                             onClick = {
                                 tabIndex = index
                                 openListId = null
+                                settingsOpen = false
+                                achievementsOpen = false
+                                searchOpen = false
+                                detailTaskId = null
+                                actionsTaskId = null
+                                showAdd = false
                             },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
                             label = { Text(tab.label) }

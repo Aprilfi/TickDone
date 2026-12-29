@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 
 object Accent {
     val QingLan = Color(0xFF4772FA)
+    val EvaRed = Color(0xFFC8102E)
     val SongShi = Color(0xFF14B8A6)
     val MiQing = Color(0xFF0E7490)
     val XingHuang = Color(0xFFF59E0B)

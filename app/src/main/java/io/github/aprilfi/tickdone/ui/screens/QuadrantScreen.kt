@@ -148,8 +148,8 @@ private fun QuadrantGrid(
         FloatingActionButton(
             onClick = onAdd,
             modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 12.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
+            containerColor = io.github.aprilfi.tickdone.ui.theme.Accent.EvaRed,
+            contentColor = androidx.compose.ui.graphics.Color.White
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "新建任务")
         }

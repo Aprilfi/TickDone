@@ -38,6 +38,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE repeatParentId = :parentId LIMIT 1")
     suspend fun getChildByParent(parentId: Long): Task?
 
+    @Query("SELECT COUNT(*) FROM tasks WHERE repeatParentId = :parentId AND dueAt = :dueAt")
+    suspend fun countChildOnDate(parentId: Long, dueAt: Long): Int
+
     @Insert
     suspend fun insert(task: Task): Long
 
