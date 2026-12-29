@@ -2,6 +2,7 @@ package io.github.aprilfi.tickdone.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -152,8 +154,8 @@ fun AddTaskSheet(
                     .height(sheetHeight)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(top = 6.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(top = 2.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -367,7 +369,7 @@ private fun DateSegmentBar(
         modifier = Modifier
             .fillMaxWidth(0.66f)
             .background(SegmentTrack, RoundedCornerShape(50))
-            .padding(3.dp),
+            .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Segment("今天", isToday, Modifier.weight(1f), onClick = onToday)
@@ -399,7 +401,7 @@ private fun Segment(
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = 5.dp, horizontal = 4.dp),
+            .padding(vertical = 3.dp, horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -409,14 +411,14 @@ private fun Segment(
             Text(
                 label,
                 color = if (selected) Color.White else Color(0xFF6B675F),
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (expandIndicator) {
                 Box(
                     modifier = Modifier
-                        .size(16.dp)
+                        .size(14.dp)
                         .background(
                             if (selected) Color.White.copy(alpha = 0.28f) else Color(0xFFD8D3CA),
                             CircleShape
@@ -427,7 +429,7 @@ private fun Segment(
                         Icons.Rounded.KeyboardArrowDown,
                         contentDescription = null,
                         tint = if (selected) Color.White else Color(0xFF6B675F),
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(11.dp)
                     )
                 }
             }
@@ -463,13 +465,13 @@ private fun PriorityBar(selected: Int, onSelect: (Int) -> Unit) {
                         .weight(1f)
                         .background(
                             if (selected == quadrant) color else color.copy(alpha = 0.14f),
-                            RoundedCornerShape(50)
+                            RoundedCornerShape(10.dp)
                         )
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) { onSelect(quadrant) }
-                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                        .padding(vertical = 7.dp, horizontal = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -526,6 +528,23 @@ private fun CompactDatePicker(selectedMillis: Long, onPick: (Long) -> Unit) {
         Column(
             Modifier
                 .width(300.dp)
+                .pointerInput(shown) {
+                    var total = 0f
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (total > 90.dp.toPx()) {
+                                shown = shown.minusMonths(1)
+                            } else if (total < -90.dp.toPx()) {
+                                shown = shown.plusMonths(1)
+                            }
+                            total = 0f
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            total += dragAmount
+                            change.consume()
+                        }
+                    )
+                }
                 .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
