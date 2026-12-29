@@ -76,45 +76,47 @@ fun SmartListScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                Row(
-                    modifier = Modifier.padding(bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = typeTitles.getValue(type),
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                Box(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                     Text(
-                        text = "🔥",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier
-                            .clickable(onClick = onFlameClick)
-                            .padding(8.dp)
+                        text = if (type == SmartListType.TODAY) {
+                            todayTitle(now)
+                        } else if (type == SmartListType.NEXT_7_DAYS) {
+                            "今天起 7 天"
+                        } else {
+                            "按日期分组展示"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.align(Alignment.Center)
                     )
-                    IconButton(onClick = onSettingsClick) {
-                        Icon(
-                            Icons.Rounded.Settings,
-                            contentDescription = "设置",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = typeTitles.getValue(type),
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "🔥",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier
+                                .clickable(onClick = onFlameClick)
+                                .padding(8.dp)
                         )
+                        IconButton(onClick = onSettingsClick) {
+                            Icon(
+                                Icons.Rounded.Settings,
+                                contentDescription = "设置",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
-                Text(
-                    text = if (type == SmartListType.TODAY) {
-                        todayTitle(now)
-                    } else if (type == SmartListType.NEXT_7_DAYS) {
-                        "今天起 7 天"
-                    } else {
-                        "按日期分组展示"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
-                )
             }
             item {
                 androidx.compose.foundation.layout.Row(

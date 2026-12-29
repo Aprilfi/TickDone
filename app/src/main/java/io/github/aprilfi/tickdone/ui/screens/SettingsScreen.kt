@@ -221,19 +221,19 @@ fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "TickDone v0.5.1 · GPL-3.0",
+                    "TickDone v0.5.2 · GPL-3.0",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 Text(
-                    "GitHub 仓库：github.com/Aprilfi/TickDone",
+                    "GitHub 发布页：github.com/Aprilfi/TickDone/releases",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(top = 2.dp)
                         .clickable {
-                            uriHandler.openUri("https://github.com/Aprilfi/TickDone")
+                            uriHandler.openUri("https://github.com/Aprilfi/TickDone/releases")
                         }
                 )
             }
