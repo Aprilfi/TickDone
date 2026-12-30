@@ -27,4 +27,4 @@
 
 ## 下载
 
-[flowtodo_v1.0.0_10000_universal_official.apk](https://github.com/Aprilfi/TickDone/releases/download/v1.0.0/flowtodo_v1.0.0_10000_universal_official.apk)
+[tickdone_v1.0.0_universal_official.apk](https://github.com/Aprilfi/TickDone/releases/download/v1.0.0/tickdone_v1.0.0_universal_official.apk)

@@ -23,8 +23,7 @@ jobs:
         run: |
           set -uo pipefail
           TAG=v1.0.0
-          OLD="flowtodo_1.0.0_10000_universal_official.apk"
-          NEW="flowtodo_v1.0.0_10000_universal_official.apk"
+          NEW="tickdone_v1.0.0_universal_official.apk"
           API="https://api.github.com/repos/Aprilfi/TickDone"
           {
             echo "== GET release =="
@@ -32,7 +31,7 @@ jobs:
               "$API/releases/tags/$TAG" -o /tmp/rel.json
             echo "== asset names =="
             jq -r '.assets[]? | .name' /tmp/rel.json
-            AID=$(jq -r --arg n "$OLD" '.assets[]? | select(.name==$n) | .id' /tmp/rel.json)
+            AID=$(jq -r '.assets[]? | select(.name | test("flowtodo|app-debug")) | .id' /tmp/rel.json)
             echo "AID=[$AID]"
             if [ -n "$AID" ] && [ "$AID" != "null" ]; then
               echo "== PATCH rename =="
@@ -43,12 +42,24 @@ jobs:
                 "$API/releases/assets/$AID" -o /tmp/patch.json
               cat /tmp/patch.json
             fi
+            echo "== PATCH release body =="
+            BODY=$(jq -r '.body // ""' /tmp/rel.json \
+              | sed 's/flowtodo_v1.0.0_10000_universal_official.apk/tickdone_v1.0.0_universal_official.apk/g; s/flowtodo_1.0.0_10000_universal_official.apk/tickdone_v1.0.0_universal_official.apk/g')
+            jq -n --arg b "$BODY" '{body: $b}' > /tmp/body.json
+            RELID=$(jq -r '.id' /tmp/rel.json)
+            curl -sS -D - -X PATCH \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data-binary @/tmp/body.json \
+              "$API/releases/$RELID" -o /tmp/relpatch.json
+            jq '{name, assets: [.assets[].name]}' /tmp/relpatch.json
           } > rename-debug.log 2>&1
           echo "debug log written"
       - name: Commit debug log
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main
           git add rename-debug.log
           git commit -m "rename asset debug log" || true
           git push origin main

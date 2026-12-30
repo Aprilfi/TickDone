@@ -41,7 +41,7 @@
 ### 方式一：直接下载 APK（推荐）
 
 1. 打开 [Releases 页面](https://github.com/Aprilfi/TickDone/releases)
-2. 下载最新版本的 APK（文件名形如 `flowtodo_v1.0.0_10000_universal_official.apk`）
+2. 下载最新版本的 APK（文件名形如 `tickdone_v1.0.0_universal_official.apk`）
 3. 在手机上打开该文件安装；若提示「未知来源」，允许本次安装即可
 
 > APK 由 GitHub Actions 在每次发布版本标签（`v*`）时自动构建并上传，可放心安装。
