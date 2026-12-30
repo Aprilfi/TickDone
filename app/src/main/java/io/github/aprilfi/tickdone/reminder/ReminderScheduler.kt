@@ -88,6 +88,6 @@ class ReminderScheduler(private val context: Context) {
 
     companion object {
         fun computeTriggerTime(dueAt: Long, hasTime: Boolean, offsetMinutes: Int): Long =
-            if (hasTime) dueAt - offsetMinutes * 60_000L else dueAt + 9 * 60 * 60_000L
+            if (hasTime) dueAt - offsetMinutes * 60_000L else dueAt + offsetMinutes * 60_000L
     }
 }

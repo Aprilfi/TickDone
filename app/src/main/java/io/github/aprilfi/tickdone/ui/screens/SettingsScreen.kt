@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aprilfi.tickdone.MainViewModel
@@ -221,21 +223,34 @@ fun SettingsScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("关于", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "TickDone v0.5.8 · GPL-3.0",
+                    "TickDone v1.0.0 · GPL-3.0",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
                 )
-                Text(
-                    "GitHub 发布页：github.com/Aprilfi/TickDone/releases",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                Row(
                     modifier = Modifier
                         .padding(top = 2.dp)
                         .clickable {
                             uriHandler.openUri("https://github.com/Aprilfi/TickDone/releases")
-                        }
-                )
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "GitHub 发布页：",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "github.com/Aprilfi/TickDone/releases",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontStyle = FontStyle.Italic,
+                        softWrap = false,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
         }

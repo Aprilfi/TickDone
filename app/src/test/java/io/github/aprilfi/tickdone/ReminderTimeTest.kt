@@ -15,10 +15,14 @@ class ReminderTimeTest {
     }
 
     @Test
-    fun allDayTaskTriggersAtNine() {
+    fun allDayTaskTriggersAtOffsetFromMidnight() {
         val due = 1_000_000_000_000L
         assertEquals(
-            due + 9 * 60 * 60_000L,
+            due + 540 * 60_000L,
+            ReminderScheduler.computeTriggerTime(due, hasTime = false, offsetMinutes = 540)
+        )
+        assertEquals(
+            due,
             ReminderScheduler.computeTriggerTime(due, hasTime = false, offsetMinutes = 0)
         )
     }

@@ -10,13 +10,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,7 +54,6 @@ import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.ui.theme.Accent
 import io.github.aprilfi.tickdone.ui.components.AddTaskSheet
 import io.github.aprilfi.tickdone.ui.components.TaskActionsSheet
-import io.github.aprilfi.tickdone.ui.components.TaskDetailSheet
 import io.github.aprilfi.tickdone.ui.screens.CalendarScreen
 import io.github.aprilfi.tickdone.ui.screens.ListDetailScreen
 import io.github.aprilfi.tickdone.ui.screens.ListsScreen
@@ -131,26 +134,47 @@ fun MainScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
-                Surface(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 3.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 3.dp
                     ) {
-                        Text(
-                            data.visuals.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f)
-                        )
-                        data.visuals.actionLabel?.let { label ->
-                            TextButton(onClick = { data.performAction() }) {
-                                Text(label, color = MaterialTheme.colorScheme.primary)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                data.visuals.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            data.visuals.actionLabel?.let { label ->
+                                TextButton(onClick = { data.performAction() }) {
+                                    Text(label, color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = (-8).dp, y = (-12).dp)
+                            .size(24.dp)
+                            .border(1.dp, Color(0xFFE5E2DC), CircleShape)
+                            .background(MaterialTheme.colorScheme.surface, CircleShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { data.dismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "关闭",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
                     }
                 }
             }
@@ -214,7 +238,6 @@ fun MainScreen(
                 SearchScreen(
                     vm = vm,
                     lists = lists,
-                    tags = tags,
                     onToggle = toggleWithUndo,
                     onTaskClick = { detailTaskId = it.task.id },
                     onTaskActions = { actionsTaskId = it.task.id },
@@ -290,7 +313,17 @@ fun MainScreen(
         )
     }
     detailTaskId?.let { id ->
-        TaskDetailSheet(vm = vm, taskId = id, onDismiss = { detailTaskId = null })
+        val details = allTasks.firstOrNull { it.task.id == id }
+        if (details != null) {
+            AddTaskSheet(
+                vm = vm,
+                targetListId = details.task.listId,
+                onDismiss = { detailTaskId = null },
+                editTask = details.task,
+                initialTags = details.tags.map { it.name },
+                initialReminderOffset = details.reminders.firstOrNull()?.offsetMinutes
+            )
+        }
     }
     actionsTaskId?.let { id ->
         val details = allTasks.firstOrNull { it.task.id == id }

@@ -86,8 +86,8 @@ private fun QuadrantGrid(
     val tasks by vm.allTasks.collectAsStateWithLifecycle()
     var showCompleted by rememberSaveable { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -147,7 +147,7 @@ private fun QuadrantGrid(
         }
         FloatingActionButton(
             onClick = onAdd,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 12.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
             containerColor = io.github.aprilfi.tickdone.ui.theme.Accent.EvaRed,
             contentColor = androidx.compose.ui.graphics.Color.White
         ) {

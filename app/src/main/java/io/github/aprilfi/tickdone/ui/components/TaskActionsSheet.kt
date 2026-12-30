@@ -1,6 +1,7 @@
 package io.github.aprilfi.tickdone.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,8 +20,6 @@ import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +27,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.aprilfi.tickdone.MainViewModel
 import io.github.aprilfi.tickdone.data.model.Task
 import io.github.aprilfi.tickdone.data.model.TaskList
@@ -59,7 +61,18 @@ fun TaskActionsSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = {
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .padding(top = 6.dp, bottom = 2.dp)
+                    .width(32.dp)
+                    .height(3.dp)
+                    .background(Color(0xFFD8D5CF), RoundedCornerShape(2.dp))
+            )
+        }
     ) {
         Column(
             Modifier
@@ -88,35 +101,28 @@ fun TaskActionsSheet(
     }
 
     if (showDatePicker) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = task.dueAt ?: System.currentTimeMillis()
-        )
-        DatePickerDialog(
+        Dialog(
             onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let {
-                        if (task.repeatRule != null) {
-                            pendingDate = it
-                            showScopeDialog = true
-                        } else {
-                            vm.setDue(task, it, task.hasTime)
-                        }
-                    }
-                    showDatePicker = false
-                    if (task.repeatRule == null) onDismiss()
-                }) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
-            }
+            properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            DatePicker(state = state, showModeToggle = false)
+            CompactDatePicker(
+                selectedMillis = task.dueAt ?: System.currentTimeMillis()
+            ) { picked ->
+                if (task.repeatRule != null) {
+                    pendingDate = picked
+                    showScopeDialog = true
+                } else {
+                    vm.setDue(task, picked, task.hasTime)
+                }
+                showDatePicker = false
+                if (task.repeatRule == null) onDismiss()
+            }
         }
     }
 
     if (showScopeDialog) {
         AlertDialog(
+            containerColor = Color.White,
             onDismissRequest = { showScopeDialog = false },
             title = { Text("修改重复任务") },
             text = { Text("这个日期改动要应用到哪些任务？") },
@@ -143,6 +149,7 @@ fun TaskActionsSheet(
         val targets = lists.filter { it.id != task.listId }
         var selected by remember { mutableStateOf(targets.firstOrNull()?.id) }
         AlertDialog(
+            containerColor = Color.White,
             onDismissRequest = { showMoveDialog = false },
             title = { Text("移动到清单") },
             text = {
@@ -181,6 +188,7 @@ fun TaskActionsSheet(
     if (showQuadrantDialog) {
         var selected by remember { mutableStateOf(task.quadrant) }
         AlertDialog(
+            containerColor = Color.White,
             onDismissRequest = { showQuadrantDialog = false },
             title = { Text("设置象限") },
             text = {
@@ -215,6 +223,7 @@ fun TaskActionsSheet(
 
     if (confirmDelete) {
         AlertDialog(
+            containerColor = Color.White,
             onDismissRequest = { confirmDelete = false },
             title = { Text("删除任务") },
             text = { Text("删除后无法恢复，确定吗？") },

@@ -16,6 +16,7 @@ import io.github.aprilfi.tickdone.data.sync.AppSettings
 import io.github.aprilfi.tickdone.data.sync.SyncManager
 import io.github.aprilfi.tickdone.data.sync.SyncStatus
 import io.github.aprilfi.tickdone.data.sync.ThemePrefs
+import io.github.aprilfi.tickdone.data.sync.SystemCalendarSync
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -27,6 +28,10 @@ class MainViewModel(
     private val syncManager: SyncManager,
     private val app: TickDoneApp
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch { repo.ensureDefaultLists() }
+    }
 
     val lists: StateFlow<List<TaskList>> =
         repo.lists.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -85,9 +90,18 @@ class MainViewModel(
         tagNames: List<String>,
         notes: String = "",
         repeatRule: String? = null,
-        continuousReminder: Boolean = false
+        continuousReminder: Boolean = false,
+        calendarReminder: Boolean = false
     ) = viewModelScope.launch {
-        repo.addTaskWithTagNames(listId, title, dueAt, hasTime, quadrant, reminderOffset, tagNames, notes, repeatRule, continuousReminder)
+        val context = app.applicationContext
+        val calActive = calendarReminder && SystemCalendarSync.hasPermission(context)
+        val appOffset = if (calActive) null else reminderOffset
+        repo.addTaskWithTagNames(
+            listId, title, dueAt, hasTime, quadrant, appOffset,
+            tagNames, notes, repeatRule, continuousReminder,
+            calendarReminder = calActive,
+            calendarOffsetMinutes = if (calActive) reminderOffset else null
+        )
     }
 
     fun toggleCompleted(task: Task) = viewModelScope.launch { repo.setCompleted(task.id, !task.completed) }
@@ -125,6 +139,32 @@ class MainViewModel(
     fun setTaskTags(task: Task, tagIds: List<Long>) =
         viewModelScope.launch { repo.setTaskTags(task.id, tagIds) }
 
+    fun setTaskTagsByName(task: Task, names: List<String>) =
+        viewModelScope.launch { repo.setTaskTagsByName(task.id, names) }
+
+    fun applyTaskEdit(
+        task: Task,
+        rawTitle: String,
+        notes: String,
+        dueAt: Long?,
+        hasTime: Boolean,
+        quadrant: Int,
+        repeatRule: String?,
+        appReminderOffset: Int?,
+        calendarReminderOffset: Int?,
+        tagNames: List<String>,
+        targetListId: Long
+    ) = viewModelScope.launch {
+        repo.applyTaskEdit(
+            task.id, rawTitle, notes, dueAt, hasTime, quadrant,
+            repeatRule, tagNames, targetListId
+        )
+        val calActive = calendarReminderOffset != null &&
+            SystemCalendarSync.hasPermission(app.applicationContext)
+        repo.setReminder(task.id, if (calActive) null else appReminderOffset)
+        repo.setCalendarChannels(task.id, calActive, calendarReminderOffset)
+    }
+
     fun addTag(name: String) = viewModelScope.launch { repo.addTag(name) }
 
     fun addSubtask(taskId: Long, title: String, sortOrder: Int) =
@@ -134,18 +174,26 @@ class MainViewModel(
 
     fun deleteSubtask(id: Long) = viewModelScope.launch { repo.deleteSubtask(id) }
 
-    fun deleteTask(task: Task) = viewModelScope.launch { repo.deleteTask(task.id) }
+    fun deleteTask(task: Task) = viewModelScope.launch {
+        repo.deleteTask(task.id)
+    }
 
     private var lastDeleted: List<Task>? = null
 
     fun deleteTaskWithUndo(task: Task) {
         lastDeleted = listOf(task)
-        viewModelScope.launch { repo.deleteTask(task.id) }
+        viewModelScope.launch {
+            repo.deleteTask(task.id)
+        }
     }
 
     fun batchDelete(tasks: List<Task>) {
         lastDeleted = tasks
-        viewModelScope.launch { tasks.forEach { repo.deleteTask(it.id) } }
+        viewModelScope.launch {
+            tasks.forEach {
+                repo.deleteTask(it.id)
+            }
+        }
     }
 
     fun batchComplete(tasks: List<Task>) =
@@ -203,11 +251,17 @@ class MainViewModel(
 
     fun importBackup(text: String) = viewModelScope.launch { syncManager.importBackup(text) }
 
-    fun addCountdown(c: Countdown) = viewModelScope.launch { repo.addCountdown(c) }
+    fun addCountdown(c: Countdown, calendarReminder: Boolean = false) = viewModelScope.launch {
+        repo.addCountdown(c.copy(calendarReminder = calendarReminder))
+    }
 
-    fun updateCountdown(c: Countdown) = viewModelScope.launch { repo.updateCountdown(c) }
+    fun updateCountdown(c: Countdown, calendarReminder: Boolean = false) = viewModelScope.launch {
+        repo.updateCountdown(c.copy(calendarReminder = calendarReminder))
+    }
 
-    fun deleteCountdown(id: Long) = viewModelScope.launch { repo.deleteCountdown(id) }
+    fun deleteCountdown(id: Long) = viewModelScope.launch {
+        repo.deleteCountdown(id)
+    }
 
     fun addList(name: String) = viewModelScope.launch { repo.addList(name) }
 

@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -28,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,7 +52,6 @@ import java.time.ZoneId
 fun SearchScreen(
     vm: MainViewModel,
     lists: List<TaskList>,
-    tags: List<Tag>,
     onToggle: (Task) -> Unit,
     onTaskClick: (TaskWithDetails) -> Unit,
     onTaskActions: (TaskWithDetails) -> Unit,
@@ -57,12 +60,11 @@ fun SearchScreen(
     val all by vm.allTasks.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var listFilter by remember { mutableStateOf<Long?>(null) }
-    var tagFilter by remember { mutableStateOf<Long?>(null) }
     var quadrantFilter by remember { mutableStateOf<Int?>(null) }
     var dateFilter by remember { mutableStateOf(0) }
     val now = remember { System.currentTimeMillis() }
 
-    val results = remember(all, query, listFilter, tagFilter, quadrantFilter, dateFilter) {
+    val results = remember(all, query, listFilter, quadrantFilter, dateFilter) {
         val q = query.trim()
         val zone = ZoneId.systemDefault()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -73,7 +75,6 @@ fun SearchScreen(
                 d.tags.any { it.name.contains(q, ignoreCase = true) } ||
                 d.subtasks.any { it.title.contains(q, ignoreCase = true) }
             val listMatch = listFilter == null || d.task.listId == listFilter
-            val tagMatch = tagFilter == null || d.tags.any { it.id == tagFilter }
             val quadrantMatch = quadrantFilter == null || d.task.quadrant == quadrantFilter
             val dateMatch = when (dateFilter) {
                 0 -> true
@@ -85,7 +86,7 @@ fun SearchScreen(
                         .isBefore(today.plusDays(7)) &&
                     Instant.ofEpochMilli(d.task.dueAt!!).atZone(zone).toLocalDate() >= today
             }
-            textMatch && listMatch && tagMatch && quadrantMatch && dateMatch
+            textMatch && listMatch && quadrantMatch && dateMatch
         }
     }
 
@@ -100,10 +101,17 @@ fun SearchScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("搜索标题、备注、标签、子任务") },
+                modifier = Modifier.weight(1f).height(40.dp),
+                shape = RoundedCornerShape(50),
                 singleLine = true,
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = Color(0xFF3C3C42),
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
@@ -120,15 +128,6 @@ fun SearchScreen(
             FilterChip(selected = listFilter == null, onClick = { listFilter = null }, label = { Text("全部清单") })
             lists.forEach { list ->
                 FilterChip(selected = listFilter == list.id, onClick = { listFilter = list.id }, label = { Text(list.name) })
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(selected = tagFilter == null, onClick = { tagFilter = null }, label = { Text("全部标签") })
-            tags.forEach { tag ->
-                FilterChip(selected = tagFilter == tag.id, onClick = { tagFilter = tag.id }, label = { Text(tag.name) })
             }
         }
         Row(

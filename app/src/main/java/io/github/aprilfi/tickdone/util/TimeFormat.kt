@@ -7,6 +7,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+fun currentMinutesOfDay(zone: ZoneId = ZoneId.systemDefault()): Int {
+    val t = Instant.now().atZone(zone).toLocalTime()
+    return t.hour * 60 + t.minute
+}
+
 private val shortDateFormatter = DateTimeFormatter.ofPattern("M月d日", Locale.CHINA)
 private val fullDateFormatter = DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.CHINA)
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.CHINA)

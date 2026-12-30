@@ -1,5 +1,6 @@
 package io.github.aprilfi.tickdone.data
 
+import android.content.Context
 import io.github.aprilfi.tickdone.data.model.SubTask
 import io.github.aprilfi.tickdone.data.model.Tag
 import io.github.aprilfi.tickdone.data.model.Task
@@ -12,6 +13,7 @@ import io.github.aprilfi.tickdone.util.QuickParser
 import io.github.aprilfi.tickdone.util.RecurrenceCodec
 import io.github.aprilfi.tickdone.util.CountdownUtil
 import io.github.aprilfi.tickdone.data.model.Countdown
+import io.github.aprilfi.tickdone.data.sync.SystemCalendarSync
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +23,8 @@ import kotlinx.coroutines.sync.withLock
 class TaskRepository(
     private val db: AppDatabase,
     private val scheduler: ReminderScheduler,
-    private val rewards: RewardManager? = null
+    private val rewards: RewardManager? = null,
+    private val appContext: Context? = null
 ) {
     private val listDao = db.listDao()
     private val taskDao = db.taskDao()
@@ -49,6 +52,18 @@ class TaskRepository(
         }
     }
 
+    suspend fun ensureDefaultLists() {
+        ensureInbox()
+        val existing = listDao.getAll().map { it.name.trim() }
+        listOf("日常", "工作", "学习").forEach { name ->
+            if (name !in existing) {
+                listDao.insert(TaskList(name = name, sortOrder = listDao.nextSortOrder()))
+            }
+        }
+    }
+
+    suspend fun getTask(taskId: Long): Task? = taskDao.getById(taskId)?.task
+
     suspend fun addTask(
         listId: Long,
         title: String,
@@ -59,7 +74,9 @@ class TaskRepository(
         tagIds: List<Long>,
         notes: String = "",
         repeatRule: String? = null,
-        continuousReminder: Boolean = false
+        continuousReminder: Boolean = false,
+        calendarReminder: Boolean = false,
+        calendarOffsetMinutes: Int? = null
     ): Long {
         val actualListId = if (listId <= 0L) ensureInbox().id else listId
         val order = taskDao.nextSortOrder(actualListId)
@@ -73,7 +90,9 @@ class TaskRepository(
                 sortOrder = order,
                 notes = notes.trim(),
                 repeatRule = repeatRule,
-                continuousReminder = continuousReminder
+                continuousReminder = continuousReminder,
+                calendarReminder = calendarReminder,
+                calendarOffsetMinutes = calendarOffsetMinutes
             )
         )
         tagIds.forEach { tagDao.link(TaskTagCrossRef(taskId = id, tagId = it)) }
@@ -81,6 +100,7 @@ class TaskRepository(
             taskDao.insertReminder(TaskReminder(taskId = id, offsetMinutes = reminderOffset))
             scheduler.schedule(id, title.trim(), dueAt, hasTime, reminderOffset)
         }
+        syncCalendarForTask(id)
         return id
     }
 
@@ -94,10 +114,15 @@ class TaskRepository(
         tagNames: List<String>,
         notes: String = "",
         repeatRule: String? = null,
-        continuousReminder: Boolean = false
+        continuousReminder: Boolean = false,
+        calendarReminder: Boolean = false,
+        calendarOffsetMinutes: Int? = null
     ): Long {
         val tagIds = resolveTagIds(tagNames)
-        return addTask(listId, title, dueAt, hasTime, quadrant, reminderOffset, tagIds, notes, repeatRule, continuousReminder)
+        return addTask(
+            listId, title, dueAt, hasTime, quadrant, reminderOffset, tagIds,
+            notes, repeatRule, continuousReminder, calendarReminder, calendarOffsetMinutes
+        )
     }
 
     suspend fun setCompleted(taskId: Long, completed: Boolean) {
@@ -107,7 +132,15 @@ class TaskRepository(
             completed,
             if (completed) System.currentTimeMillis() else null
         )
-        if (completed) scheduler.cancel(taskId) else reschedule(taskId)
+        if (completed) {
+            scheduler.cancel(taskId)
+            val ctx = appContext
+            if (ctx != null) {
+                SystemCalendarSync.remove(ctx, SystemCalendarSync.keyForTask(taskId))
+            }
+        } else {
+            reschedule(taskId)
+        }
         if (details != null) {
             if (completed) {
                 rewards?.onTaskCompleted(details.task)
@@ -165,6 +198,7 @@ class TaskRepository(
             taskDao.insertReminder(TaskReminder(taskId = childId, offsetMinutes = reminder.offsetMinutes))
             scheduler.schedule(childId, parent.title, nextDue, parent.hasTime, reminder.offsetMinutes)
         }
+        syncCalendarForTask(childId)
     }
 
     suspend fun setDue(taskId: Long, dueAt: Long?, hasTime: Boolean) {
@@ -243,9 +277,35 @@ class TaskRepository(
         if (parsed.dueAt != null) reschedule(taskId)
     }
 
+    suspend fun applyTaskEdit(
+        taskId: Long,
+        rawTitle: String,
+        notes: String,
+        dueAt: Long?,
+        hasTime: Boolean,
+        quadrant: Int,
+        repeatRule: String?,
+        tagNames: List<String>,
+        targetListId: Long
+    ) {
+        applyQuickSave(taskId, rawTitle, notes)
+        setDue(taskId, dueAt, hasTime)
+        setQuadrant(taskId, quadrant)
+        setRepeat(taskId, repeatRule)
+        setTaskTagsByName(taskId, tagNames)
+        val details = taskDao.getById(taskId)
+        if (details != null && targetListId != details.task.listId) {
+            moveTask(taskId, targetListId)
+        }
+    }
+
     suspend fun setTaskTags(taskId: Long, tagIds: List<Long>) {
         tagDao.unlinkAll(taskId)
         tagIds.forEach { tagDao.link(TaskTagCrossRef(taskId = taskId, tagId = it)) }
+    }
+
+    suspend fun setTaskTagsByName(taskId: Long, names: List<String>) {
+        setTaskTags(taskId, resolveTagIds(names))
     }
 
     suspend fun addTag(name: String): Long {
@@ -279,6 +339,10 @@ class TaskRepository(
 
     suspend fun deleteTask(taskId: Long) {
         scheduler.cancel(taskId)
+        val ctx = appContext
+        if (ctx != null) {
+            SystemCalendarSync.remove(ctx, SystemCalendarSync.keyForTask(taskId))
+        }
         taskDao.delete(taskId)
     }
 
@@ -311,16 +375,22 @@ class TaskRepository(
     suspend fun addCountdown(c: Countdown): Long {
         val id = db.countdownDao().insert(c)
         refreshCountdownReminders()
+        syncCountdownCalendar(id)
         return id
     }
 
     suspend fun updateCountdown(c: Countdown) {
         db.countdownDao().update(c)
         refreshCountdownReminders()
+        syncCountdownCalendar(c.id)
     }
 
     suspend fun deleteCountdown(id: Long) {
         scheduler.cancelCountdown(id)
+        val ctx = appContext
+        if (ctx != null) {
+            SystemCalendarSync.remove(ctx, SystemCalendarSync.keyForCountdown(id))
+        }
         db.countdownDao().delete(id)
     }
 
@@ -330,7 +400,9 @@ class TaskRepository(
             if (!c.reminderEnabled) return@forEach
             val next = CountdownUtil.nextOccurrence(c) ?: return@forEach
             val zone = ZoneId.systemDefault()
-            val trigger = next.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+            val reminderTime = c.reminderTimeMinutes.coerceIn(0, 1439)
+            val trigger = next.atTime(reminderTime / 60, reminderTime % 60)
+                .atZone(zone).toInstant().toEpochMilli()
                 - c.advanceMinutes * 60_000L
             if (trigger > System.currentTimeMillis()) {
                 scheduler.scheduleCountdown(c.id, c.name, trigger)
@@ -357,12 +429,19 @@ class TaskRepository(
         val inbox = listDao.getInbox()
         if (inbox?.id == listId) return
         taskDao.getOpenTasksWithDueByList(listId).forEach { scheduler.cancel(it.task.id) }
+        val ctx = appContext
+        if (ctx != null) {
+            taskDao.getAll().filter { it.listId == listId }.forEach {
+                SystemCalendarSync.remove(ctx, SystemCalendarSync.keyForTask(it.id))
+            }
+        }
         listDao.delete(listId)
     }
 
     suspend fun rescheduleAllReminders() {
         taskDao.getOpenTasksWithDue().forEach { details ->
             scheduler.cancel(details.task.id)
+            syncCalendarForTask(details.task.id)
             val due = details.task.dueAt ?: return@forEach
             details.reminders.firstOrNull()?.let { reminder ->
                 scheduler.schedule(
@@ -379,6 +458,7 @@ class TaskRepository(
     private suspend fun reschedule(taskId: Long) {
         val details = taskDao.getById(taskId) ?: return
         scheduler.cancel(taskId)
+        syncCalendarForTask(taskId)
         val due = details.task.dueAt ?: return
         if (details.task.completed) return
         details.reminders.firstOrNull()?.let { reminder ->
@@ -387,4 +467,58 @@ class TaskRepository(
     }
 
     private fun now(): Long = System.currentTimeMillis()
+
+    suspend fun setCalendarChannels(taskId: Long, enabled: Boolean, offsetMinutes: Int?) {
+        val details = taskDao.getById(taskId) ?: return
+        taskDao.update(
+            details.task.copy(
+                calendarReminder = enabled,
+                calendarOffsetMinutes = offsetMinutes,
+                updatedAt = now()
+            )
+        )
+        syncCalendarForTask(taskId)
+    }
+
+    suspend fun syncCalendarForTask(taskId: Long) {
+        val ctx = appContext ?: return
+        val details = taskDao.getById(taskId) ?: return
+        val task = details.task
+        val key = SystemCalendarSync.keyForTask(taskId)
+        val active = task.calendarReminder && task.dueAt != null &&
+            task.calendarOffsetMinutes != null && !task.completed
+        if (active) {
+            SystemCalendarSync.upsert(
+                ctx, key, task.title,
+                ReminderScheduler.computeTriggerTime(
+                    task.dueAt!!, task.hasTime, task.calendarOffsetMinutes!!
+                )
+            )
+        } else {
+            SystemCalendarSync.remove(ctx, key)
+        }
+    }
+
+    suspend fun syncCountdownCalendar(id: Long) {
+        val ctx = appContext ?: return
+        val c = db.countdownDao().getById(id) ?: return
+        val key = SystemCalendarSync.keyForCountdown(id)
+        val occurrence = CountdownUtil.nextOccurrence(c)
+        val active = c.calendarReminder && occurrence != null
+        if (active) {
+            val zone = ZoneId.systemDefault()
+            val minutes = c.reminderTimeMinutes.coerceIn(0, 1439)
+            val trigger = occurrence!!.atTime(minutes / 60, minutes % 60)
+                .atZone(zone).toInstant().toEpochMilli() - c.advanceMinutes * 60_000L
+            SystemCalendarSync.upsert(ctx, key, c.name, trigger)
+        } else {
+            SystemCalendarSync.remove(ctx, key)
+        }
+    }
+
+    suspend fun refreshAllCalendarReminders() {
+        if (appContext == null) return
+        taskDao.getAll().forEach { syncCalendarForTask(it.id) }
+        db.countdownDao().getAll().forEach { syncCountdownCalendar(it.id) }
+    }
 }

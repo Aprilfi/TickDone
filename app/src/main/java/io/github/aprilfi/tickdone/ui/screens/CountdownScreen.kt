@@ -46,7 +46,6 @@ import java.time.LocalDate
 @Composable
 fun CountdownScreen(vm: MainViewModel) {
     val list by vm.countdowns.collectAsStateWithLifecycle()
-    var showTypeSheet by remember { mutableStateOf(false) }
     var addType by remember { mutableStateOf<Int?>(null) }
     var editTarget by remember { mutableStateOf<Countdown?>(null) }
     val today = remember { LocalDate.now() }
@@ -108,7 +107,7 @@ fun CountdownScreen(vm: MainViewModel) {
             }
         }
         FloatingActionButton(
-            onClick = { showTypeSheet = true },
+            onClick = { addType = Countdown.TYPE_FESTIVAL },
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
             containerColor = io.github.aprilfi.tickdone.ui.theme.Accent.EvaRed,
             contentColor = androidx.compose.ui.graphics.Color.White
@@ -117,12 +116,6 @@ fun CountdownScreen(vm: MainViewModel) {
         }
     }
 
-    if (showTypeSheet) {
-        TypeSheet(onPick = {
-            addType = it
-            showTypeSheet = false
-        }, onDismiss = { showTypeSheet = false })
-    }
     addType?.let { type ->
         AddCountdownSheet(vm = vm, initialType = type, onDismiss = { addType = null })
     }
@@ -133,39 +126,5 @@ fun CountdownScreen(vm: MainViewModel) {
             existing = c,
             onDismiss = { editTarget = null }
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TypeSheet(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = androidx.compose.ui.graphics.Color.White
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
-            Text(
-                "选择类型",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-            listOf(
-                Countdown.TYPE_FESTIVAL,
-                Countdown.TYPE_BIRTHDAY,
-                Countdown.TYPE_COUNTDOWN,
-                Countdown.TYPE_ANNIVERSARY
-            ).forEach { type ->
-                Text(
-                    CountdownUtil.typeLabel(type),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onPick(type) }
-                        .padding(vertical = 16.dp)
-                )
-            }
-        }
     }
 }

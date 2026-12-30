@@ -24,7 +24,7 @@ class TickDoneApp : Application() {
     val database: AppDatabase by lazy { AppDatabase.build(this) }
     val scheduler: ReminderScheduler by lazy { ReminderScheduler(this) }
     val rewards: io.github.aprilfi.tickdone.data.RewardManager by lazy { io.github.aprilfi.tickdone.data.RewardManager(database, this) }
-    val repository: TaskRepository by lazy { TaskRepository(database, scheduler, rewards) }
+    val repository: TaskRepository by lazy { TaskRepository(database, scheduler, rewards, this) }
     val settings: AppSettings by lazy { AppSettings(this) }
     val syncManager: SyncManager by lazy { SyncManager(this, database, settings, scheduler) }
 
@@ -35,6 +35,7 @@ class TickDoneApp : Application() {
         createNotificationChannel()
         appScope.launch { repository.ensureInbox() }
         appScope.launch { repository.refreshCountdownReminders() }
+        appScope.launch { repository.refreshAllCalendarReminders() }
         schedulePeriodicSync(settings.syncIntervalMinutes)
         if (settings.isWebdavConfigured(this)) {
             appScope.launch { runCatching { syncManager.syncNow() } }

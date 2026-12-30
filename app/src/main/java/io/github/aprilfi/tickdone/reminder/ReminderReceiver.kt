@@ -99,7 +99,9 @@ class ReminderReceiver : BroadcastReceiver() {
         }
         if (countdown != null && countdown.repeatYearly) {
             runBlocking {
-                (context.applicationContext as TickDoneApp).repository.refreshCountdownReminders()
+                val app = context.applicationContext as TickDoneApp
+                app.repository.refreshCountdownReminders()
+                app.repository.refreshAllCalendarReminders()
             }
         }
     }

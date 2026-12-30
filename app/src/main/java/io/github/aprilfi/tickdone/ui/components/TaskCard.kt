@@ -26,6 +26,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,10 +70,24 @@ fun TaskCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .drawBehind {
+                    if (task.quadrant >= 0) {
+                        val barWidth = 8.dp.toPx()
+                        drawRect(
+                            color = Quadrants.color(task.quadrant),
+                            topLeft = Offset(size.width - barWidth, 0f),
+                            size = Size(barWidth, size.height)
+                        )
+                    }
+                }
         ) {
+            Row(
+                modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             if (selectionMode) {
                 Checkbox(checked = selected, onCheckedChange = { onSelect?.invoke() })
             } else {
@@ -159,12 +177,6 @@ fun TaskCard(
                     )
                 }
             }
-            if (task.quadrant >= 0) {
-                Box(
-                    Modifier
-                        .size(9.dp)
-                        .background(Quadrants.color(task.quadrant), CircleShape)
-                )
             }
         }
     }

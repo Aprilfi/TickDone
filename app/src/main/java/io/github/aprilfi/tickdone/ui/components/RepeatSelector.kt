@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.aprilfi.tickdone.util.Recurrence
 import io.github.aprilfi.tickdone.util.RecurrenceCodec
 
@@ -61,7 +62,7 @@ fun RepeatSelector(current: String?, onChange: (String?) -> Unit) {
                             else -> onChange(key)
                         }
                     },
-                    label = { Text(label) }
+                    label = { Text(label, fontSize = 11.sp) }
                 )
             }
         }

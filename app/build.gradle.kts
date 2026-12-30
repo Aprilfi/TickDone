@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.aprilfi.tickdone"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.5.8"
+        versionCode = 10000
+        versionName = "1.0.0"
     }
 
     buildTypes {

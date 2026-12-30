@@ -44,7 +44,9 @@ data class Task(
     val repeatFromCompletion: Boolean = false,
     val repeatParentId: Long = 0L,
     val repeatBase: Long? = null,
-    val continuousReminder: Boolean = false
+    val continuousReminder: Boolean = false,
+    val calendarReminder: Boolean = false,
+    val calendarOffsetMinutes: Int? = null
 ) {
     companion object {
         const val PRIORITY_NONE = 0
@@ -71,7 +73,9 @@ data class Countdown(
     val isLeapMonth: Boolean = false,
     val reminderEnabled: Boolean = true,
     val advanceMinutes: Int = 0,
+    val reminderTimeMinutes: Int = 540,
     val repeatYearly: Boolean = true,
+    val calendarReminder: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 ) {
     companion object {
