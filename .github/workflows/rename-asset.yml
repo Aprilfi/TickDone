@@ -14,24 +14,41 @@ jobs:
   rename:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ github.token }}
       - name: Rename release asset
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          set -e
+          set -uo pipefail
           TAG=v1.0.0
           OLD="flowtodo_1.0.0_10000_universal_official.apk"
           NEW="flowtodo_v1.0.0_10000_universal_official.apk"
           API="https://api.github.com/repos/Aprilfi/TickDone"
-          AID=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "$API/releases/tags/$TAG" \
-            | jq -r --arg n "$OLD" '.assets[] | select(.name==$n) | .id' | head -1)
-          if [ -z "$AID" ] || [ "$AID" = "null" ]; then
-            echo "asset '$OLD' not found, nothing to do"
-            exit 0
-          fi
-          curl -fsSL -X PATCH \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d "{\"name\":\"$NEW\"}" \
-            "$API/releases/assets/$AID"
-          echo "renamed asset $AID to $NEW"
+          {
+            echo "== GET release =="
+            curl -sS -D - -H "Authorization: Bearer $GITHUB_TOKEN" \
+              "$API/releases/tags/$TAG" -o /tmp/rel.json
+            echo "== asset names =="
+            jq -r '.assets[]? | .name' /tmp/rel.json
+            AID=$(jq -r --arg n "$OLD" '.assets[]? | select(.name==$n) | .id' /tmp/rel.json)
+            echo "AID=[$AID]"
+            if [ -n "$AID" ] && [ "$AID" != "null" ]; then
+              echo "== PATCH rename =="
+              curl -sS -D - -X PATCH \
+                -H "Authorization: Bearer $GITHUB_TOKEN" \
+                -H "Content-Type: application/json" \
+                -d "{\"name\":\"$NEW\"}" \
+                "$API/releases/assets/$AID" -o /tmp/patch.json
+              cat /tmp/patch.json
+            fi
+          } > rename-debug.log 2>&1
+          echo "debug log written"
+      - name: Commit debug log
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rename-debug.log
+          git commit -m "rename asset debug log" || true
+          git push origin main
