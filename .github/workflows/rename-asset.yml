@@ -16,17 +16,22 @@ jobs:
     steps:
       - name: Rename release asset
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -e
           TAG=v1.0.0
           OLD="flowtodo_1.0.0_10000_universal_official.apk"
           NEW="flowtodo_v1.0.0_10000_universal_official.apk"
-          FOUND=$(gh release view "$TAG" --json assets --jq '.assets[] | select(.name == "'"$OLD"'") | .name')
-          if [ -z "$FOUND" ]; then
-            echo "asset already renamed or not found, nothing to do"
+          API="https://api.github.com/repos/Aprilfi/TickDone"
+          AID=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "$API/releases/tags/$TAG" \
+            | jq -r --arg n "$OLD" '.assets[] | select(.name==$n) | .id' | head -1)
+          if [ -z "$AID" ] || [ "$AID" = "null" ]; then
+            echo "asset '$OLD' not found, nothing to do"
             exit 0
           fi
-          gh release download "$TAG" -p "$OLD" --dir /tmp/apk
-          gh release delete-asset "$TAG" "$OLD" -y
-          gh release upload "$TAG" "/tmp/apk/$OLD#$NEW"
+          curl -fsSL -X PATCH \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"name\":\"$NEW\"}" \
+            "$API/releases/assets/$AID"
+          echo "renamed asset $AID to $NEW"
