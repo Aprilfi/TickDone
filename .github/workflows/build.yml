@@ -45,7 +45,7 @@ jobs:
           VER="${GITHUB_REF_NAME#v}"
           IFS=. read -r MAJOR MINOR PATCH <<< "$VER"
           CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
-          APK_NAME="flowtodo_${VER}_${CODE}_universal_official.apk"
+          APK_NAME="flowtodo_v${VER}_${CODE}_universal_official.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
           echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
 
